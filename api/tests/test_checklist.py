@@ -1,6 +1,6 @@
 import csv
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 def get_checklist_rows() -> list[dict[str, str]]:
@@ -8,7 +8,7 @@ def get_checklist_rows() -> list[dict[str, str]]:
     # Ensure relative path from repo root works whether pytest runs from repo root or api/
     repo_root = Path(__file__).resolve().parent.parent.parent
     csv_path = repo_root / "data" / "checklist.csv"
-    with open(csv_path, mode="r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         return list(reader)
 

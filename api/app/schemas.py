@@ -51,9 +51,8 @@ class JobStatus(BaseModel):
 
     @model_validator(mode="after")
     def validate_failed_error(self) -> Self:
-        if self.status == "failed":
-            if not self.error or not self.error.strip():
-                raise ValueError("Error must be non-empty when status is 'failed'.")
+        if self.status == "failed" and (not self.error or not self.error.strip()):
+            raise ValueError("Error must be non-empty when status is 'failed'.")
         return self
 
 
@@ -82,11 +81,12 @@ class Finding(BaseModel):
 
     @model_validator(mode="after")
     def validate_evidence(self) -> Self:
-        if self.status in ("fail", "needs-review"):
-            if not self.evidence or not self.evidence.strip():
-                raise ValueError(
-                    f"Evidence cannot be empty when status is '{self.status}'."
-                )
+        if self.status in ("fail", "needs-review") and (
+            not self.evidence or not self.evidence.strip()
+        ):
+            raise ValueError(
+                f"Evidence cannot be empty when status is '{self.status}'."
+            )
         return self
 
 
@@ -134,11 +134,12 @@ class CheckResult(BaseModel):
 
     @model_validator(mode="after")
     def validate_evidence(self) -> Self:
-        if self.status in ("fail", "needs-review"):
-            if not self.evidence or not self.evidence.strip():
-                raise ValueError(
-                    f"Evidence cannot be empty when status is '{self.status}'."
-                )
+        if self.status in ("fail", "needs-review") and (
+            not self.evidence or not self.evidence.strip()
+        ):
+            raise ValueError(
+                f"Evidence cannot be empty when status is '{self.status}'."
+            )
         return self
 
 

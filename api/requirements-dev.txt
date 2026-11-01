@@ -1,4 +1,3 @@
 pytest
-ruff
+ruff==0.11.13
 httpx
-

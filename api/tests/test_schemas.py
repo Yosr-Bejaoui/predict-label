@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 import pytest
 from pydantic import HttpUrl, ValidationError
 
@@ -22,7 +23,7 @@ def make_valid_job_status() -> JobStatus:
     return JobStatus(
         job_id="job_12345",
         status="scanning",
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
         error=None,
     )
 
@@ -62,7 +63,7 @@ def make_valid_normalized_report() -> NormalizedReport:
     return NormalizedReport(
         schema_version=SCHEMA_VERSION,
         url="https://example.com/home",
-        scanned_at=datetime.now(timezone.utc),
+        scanned_at=datetime.now(UTC),
         pages_scanned=3,
         checks=[check],
     )
@@ -81,7 +82,7 @@ def make_valid_job_result() -> JobResult:
     done_status = JobStatus(
         job_id="job_12345",
         status="done",
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
         error=None,
     )
     return JobResult(
@@ -368,7 +369,7 @@ def test_summary_counts_only_required_and_has_all_five_keys() -> None:
     report = NormalizedReport(
         schema_version=SCHEMA_VERSION,
         url="https://example.com",
-        scanned_at=datetime.now(timezone.utc),
+        scanned_at=datetime.now(UTC),
         pages_scanned=1,
         checks=checks,
     )
@@ -409,7 +410,7 @@ def test_json_round_trip() -> None:
 def test_naive_datetime_rejected() -> None:
     """Verify timezone-naive datetime is rejected by AwareDatetime fields."""
     naive_dt = datetime(2026, 11, 1, 12, 0, 0)
-    aware_dt = datetime.now(timezone.utc)
+    aware_dt = datetime.now(UTC)
 
     # JobStatus.created_at
     with pytest.raises(ValidationError, match="timezone"):
@@ -460,7 +461,7 @@ def test_normalized_report_duplicate_check_id_rejected() -> None:
         NormalizedReport(
             schema_version=SCHEMA_VERSION,
             url="https://example.com",
-            scanned_at=datetime.now(timezone.utc),
+            scanned_at=datetime.now(UTC),
             pages_scanned=1,
             checks=[check1, check2],
         )
@@ -468,7 +469,7 @@ def test_normalized_report_duplicate_check_id_rejected() -> None:
 
 def test_job_status_failed_error_validation() -> None:
     """Verify JobStatus requires non-empty error when status == 'failed'."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # Failed without error must raise ValidationError
     with pytest.raises(ValidationError, match="Error must be non-empty"):
@@ -500,7 +501,7 @@ def test_job_status_failed_error_validation() -> None:
 
 def test_job_result_report_consistency() -> None:
     """Verify JobResult report field rules based on status.status."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     report = make_valid_report()
 
     # status == 'done': report must NOT be None
