@@ -1,0 +1,47 @@
+services:
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: predict-label-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://predictlabel:predictlabel@db:5432/predictlabel
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./api:/app
+    # placeholder command until api/Dockerfile exists — Phase 7
+    command: ["echo", "api service placeholder — build in Phase 7"]
+
+  db:
+    image: postgres:16-alpine
+    container_name: predict-label-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=predictlabel
+      - POSTGRES_PASSWORD=predictlabel
+      - POSTGRES_DB=predictlabel
+    ports:
+      - "5432:5432"
+    volumes:
+      - predict-label-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U predictlabel"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # worker:
+  #   build:
+  #     context: ./api
+  #     dockerfile: Dockerfile
+  #   command: celery -A app.worker worker --loglevel=info
+  #   depends_on:
+  #     - db
+  #   # uncomment only if Phase 7 adopts Celery instead of BackgroundTasks
+
+volumes:
+  predict-label-db-data:
