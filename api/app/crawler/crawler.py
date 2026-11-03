@@ -1,12 +1,14 @@
 # Web crawler implementation using Playwright (Phase 2).
 
-from dataclasses import dataclass
-from typing import Optional
-from urllib.parse import urlparse, urldefrag
-from pathlib import Path
-from playwright.sync_api import sync_playwright
 import time
+from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
+from urllib.parse import urldefrag, urlparse
+
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
 
 
 class CrawlStatus(Enum):
@@ -21,7 +23,7 @@ class PageSnapshot:
     load_time_ms:float
     status: CrawlStatus
     final_url: str
-    error:Optional[str]=None
+    error:str | None=None
 
 
 
@@ -29,7 +31,7 @@ class PageSnapshot:
 def wait_for_rendering(page):
     try:
         page.wait_for_load_state("networkidle",timeout=5000)
-    except Exception:
+    except PlaywrightTimeoutError:
         pass
     page.wait_for_timeout(500) #timeput lil timeout
 
@@ -44,9 +46,8 @@ def extract_internal_links(page, base_url):
         parsed_link= urlparse(link)
         if parsed_link.scheme not in ("http", "https"):
             continue
-        if parsed_link.hostname == base_domain: # que les liens internes
-            if link not in internal_links:
-                internal_links.append(link)
+        if parsed_link.hostname == base_domain and link not in internal_links:  # que les liens internes
+            internal_links.append(link)
     return internal_links
 
 
@@ -59,8 +60,6 @@ def capture_page(page, url, index):
         wait_for_rendering(page)
         response_time = (time.perf_counter()-start) * 1000
         dom = page.content()
-        title = page.title()
-
         site_name = urlparse(url).hostname.replace(".", "_")
         SCREENSHOTS_DIR = Path(__file__).resolve().parent / "screenshots" / site_name
         SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -84,7 +83,7 @@ def capture_page(page, url, index):
             status=CrawlStatus.SUCCESS,
             final_url=page.url)
 
-    except Exception as e:
+    except PlaywrightError as e:
 
         return PageSnapshot(
             url=url,

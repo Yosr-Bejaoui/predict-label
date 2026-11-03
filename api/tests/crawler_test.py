@@ -1,5 +1,5 @@
 
-from api.app.crawler import crawl, CrawlStatus
+from app.crawler import CrawlStatus, crawl
 
 SITES = {
     "https://example.com": "statique simple",
