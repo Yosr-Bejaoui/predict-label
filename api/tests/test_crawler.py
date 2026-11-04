@@ -1,0 +1,203 @@
+import os
+import re
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import sync_playwright
+
+from app.crawler.crawler import CrawlStatus, crawl
+
+SITES_FILE = Path(__file__).parent / "crawler_sites.md"
+
+HTML = "text/html; charset=utf-8"
+
+INDEX = """<html><body><h1>Home page</h1>
+<a href="/a">A</a>
+<a href="/a#top">A again</a>
+<a href="/b">B</a>
+<a href="/js">JS</a>
+<a href="/arabic">Arabic</a>
+<a href="/file.pdf">PDF</a>
+<a href="https://example.org/">External</a>
+<a href="mailto:test@test.com">Mail</a>
+</body></html>"""
+
+JS_PAGE = """<html><body><div id="app"></div>
+<script>
+setTimeout(() => {
+  document.getElementById('app').textContent = 'Rendered by JS';
+}, 200);
+</script></body></html>"""
+
+ARABIC_PAGE = '<html lang="ar" dir="rtl"><body><h1>مرحبا بالعالم</h1></body></html>'
+
+BAD_LINK_PAGE = '<html><body><a href="http://[bad">broken</a><a href="/a">ok</a></body></html>'
+
+PAGES = {
+    "/": (200, INDEX, HTML, {}),
+    "/a": (200, "<html><body><h1>Page A</h1></body></html>", HTML, {}),
+    "/b": (200, "<html><body><h1>Page B</h1></body></html>", HTML, {}),
+    "/js": (200, JS_PAGE, HTML, {}),
+    "/arabic": (200, ARABIC_PAGE, HTML, {}),
+    "/bad-link": (200, BAD_LINK_PAGE, HTML, {}),
+    "/status/403": (403, "<html><body>Forbidden</body></html>", HTML, {}),
+    "/status/404": (404, "<html><body>Not found</body></html>", HTML, {}),
+    "/file.pdf": (
+        200,
+        b"%PDF-1.4 fake",
+        "application/pdf",
+        {"Content-Disposition": "attachment; filename=file.pdf"},
+    ),
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):  # keep the test output clean
+        pass
+
+    def do_GET(self):
+        code, body, ctype, headers = PAGES.get(
+            self.path, (404, "<html><body>Not found</body></html>", HTML, {})
+        )
+        data = body.encode("utf-8") if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        for key, value in headers.items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def require_chromium():
+    """Skip all tests if Chromium is not installed (for example in CI)."""
+    try:
+        with sync_playwright() as playwright:
+            playwright.chromium.launch().close()
+    except PlaywrightError:
+        pytest.skip("Chromium is not installed: run 'playwright install chromium'")
+
+
+@pytest.fixture(scope="module")
+def base_url():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+def test_homepage_is_captured(base_url):
+    snaps = crawl(base_url + "/")
+    home = snaps[0]
+    assert home.status == CrawlStatus.SUCCESS
+    assert home.error is None
+    assert "Home page" in home.dom
+    assert home.load_time_ms > 0
+    assert home.final_url.startswith(base_url)
+
+
+def test_screenshot_and_a11y_tree_exist(base_url):
+    home = crawl(base_url + "/")[0]
+    assert Path(home.screenshot_path).exists()
+    assert isinstance(home.a11y_tree, list)
+    assert len(home.a11y_tree) > 0
+
+
+def test_javascript_content_is_rendered(base_url):
+    home = crawl(base_url + "/js")[0]
+    assert "Rendered by JS" in home.dom
+
+
+def test_arabic_text_is_in_dom(base_url):
+    home = crawl(base_url + "/arabic")[0]
+    assert home.status == CrawlStatus.SUCCESS
+    assert "مرحبا" in home.dom
+
+
+def test_only_internal_links_are_visited(base_url):
+    snaps = crawl(base_url + "/")
+    for snap in snaps[1:]:
+        assert snap.url.startswith(base_url)
+        assert not snap.url.startswith("mailto:")
+
+
+def test_no_page_is_visited_twice(base_url):
+    snaps = crawl(base_url + "/")
+    urls = [s.url for s in snaps]
+    assert len(urls) == len(set(urls))
+
+
+def test_fragment_links_are_merged(base_url):
+    urls = [s.url for s in crawl(base_url + "/")]
+    assert base_url + "/a" in urls
+    assert not any("#" in u for u in urls)
+
+
+def test_max_internal_links_is_respected(base_url):
+    snaps = crawl(base_url + "/", max_internal_links=2)
+    assert len(snaps) == 3  # homepage + 2 links
+
+
+def test_unknown_host_gives_crawl_failed():
+    snaps = crawl("http://this-site-does-not-exist.invalid/")
+    assert len(snaps) == 1
+    assert snaps[0].status == CrawlStatus.CRAWL_FAILED
+    assert snaps[0].error
+
+
+def test_connection_refused_gives_crawl_failed():
+    with socket.socket() as sock:  # find a port that nobody is using
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    snaps = crawl(f"http://127.0.0.1:{port}/")
+    assert snaps[0].status == CrawlStatus.CRAWL_FAILED
+
+
+@pytest.mark.xfail(strict=True, reason="BUG: HTTP status is never checked")
+def test_http_403_is_a_failure(base_url):
+    assert crawl(base_url + "/status/403")[0].status == CrawlStatus.CRAWL_FAILED
+
+
+@pytest.mark.xfail(strict=True, reason="BUG: HTTP status is never checked")
+def test_http_404_is_a_failure(base_url):
+    assert crawl(base_url + "/status/404")[0].status == CrawlStatus.CRAWL_FAILED
+
+
+@pytest.mark.xfail(strict=True, reason="BUG: hostname is None, AttributeError")
+def test_about_blank_does_not_crash():
+    snaps = crawl("about:blank")
+    assert snaps[0].status == CrawlStatus.CRAWL_FAILED
+
+
+@pytest.mark.xfail(strict=True, reason="BUG: bad link makes urlparse raise ValueError")
+def test_badly_written_link_does_not_crash(base_url):
+    snaps = crawl(base_url + "/bad-link")
+    assert snaps[0].status == CrawlStatus.SUCCESS
+
+
+@pytest.mark.xfail(strict=True, reason="BUG: PDF links are visited and fail")
+def test_pdf_links_are_skipped(base_url):
+    snaps = crawl(base_url + "/")
+    assert not any(s.url.endswith(".pdf") for s in snaps)
+
+
+def read_urls():
+    text = SITES_FILE.read_text(encoding="utf-8")
+    return re.findall(r"\|\s*\d+\s*\|\s*(https?://\S+?)\s*\|", text)
+
+
+@pytest.mark.skipif(
+    os.environ.get("RUN_NETWORK") != "1",
+    reason="slow test on real sites: set RUN_NETWORK=1 to run it",
+)
+@pytest.mark.parametrize("url", read_urls())
+def test_real_site_does_not_crash(url):
+    snaps = crawl(url)
+    assert len(snaps) >= 1
+    assert all(isinstance(s.status, CrawlStatus) for s in snaps)

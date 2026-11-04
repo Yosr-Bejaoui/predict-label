@@ -1,4 +1,3 @@
-
 from app.crawler import CrawlStatus, crawl
 
 SITES = {
@@ -15,13 +14,11 @@ SITES = {
 }
 
 for url, description in SITES.items():
-
     print("\n SITE :", url)
     print("TYPE :", description)
 
-    pages = crawl(url,max_internal_links=5)
+    pages = crawl(url, max_internal_links=5)
     for page in pages:
-
         print("URL :", page.url)
         print("Status :", page.status.value)
         print("Load time :", page.load_time_ms, "ms")

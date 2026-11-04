@@ -1,0 +1,19 @@
+#,url,result,pages_ok,pages_total,home_ms,error,note
+1,https://books.toscrape.com,works,6,6,9830.74,,
+2,https://www.gov.uk,works,6,6,1722.22,,
+3,http://info.cern.ch,works,2,2,1460.97,,
+4,https://quotes.toscrape.com/js/,works,4,4,3366.79,,
+5,https://todomvc.com/examples/react/dist/,works,4,4,2944.21,,
+6,https://httpbin.org/delay/35,works,1,1,1512.76,,CHECK MANUALLY: possible block page or empty page
+7,https://httpbin.org/status/403,works,1,1,1588.51,,CHECK MANUALLY: possible block page or empty page
+8,https://nowsecure.nl,works,1,1,6787.27,,CHECK MANUALLY: possible block page or empty page
+9,https://expired.badssl.com,fails,0,1,774.92,"Page.goto: net::ERR_CERT_DATE_INVALID at https://expired.badssl.com/
+Call log:
+  - navigating to ""https://expired.badssl.com/"", waiting until ""domcontentloaded""
+",
+10,https://www.w3.org/WAI/demos/bad/before/home.html,works,6,6,1635.15,,
+11,https://ar.wikipedia.org,works,6,6,2714.2,,
+12,https://react.dev,works,6,6,2531.56,,
+13,https://www.service-public.fr,works,6,6,3485.42,,
+14,https://www.tunisie.gov.tn,works,6,6,26729.2,,
+15,https://www.ins.tn,works,6,6,8593.24,,
