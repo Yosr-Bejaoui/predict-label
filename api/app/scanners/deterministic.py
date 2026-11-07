@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import json
 import os
@@ -6,6 +7,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -85,6 +87,33 @@ def _redact_wave_key(text: str, key: str | None) -> str:
     return re.sub(r"key=[^&\s'\"]+", "key=[REDACTED]", redacted)
 
 
+def _run_with_playwright(func, *args, **kwargs):
+    """Run a sync Playwright operation safely even if an asyncio loop is active."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+
+    if loop and loop.is_running():
+        result = None
+        exception = None
+
+        def worker():
+            nonlocal result, exception
+            try:
+                result = func(*args, **kwargs)
+            except BaseException as ex:
+                exception = ex
+
+        t = threading.Thread(target=worker, daemon=True)
+        t.start()
+        t.join()
+        if exception:
+            raise exception
+        return result
+    return func(*args, **kwargs)
+
+
 def _wait_rendered(page):
     try:
         page.wait_for_load_state("networkidle", timeout=10000)
@@ -97,23 +126,26 @@ def inject_axe_core(url):
     if not AXE_PATH.is_file():
         raise RuntimeError(f"axe.min.js not found at {AXE_PATH} (run npm ci)")
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        try:
-            context = browser.new_context(bypass_csp=True)
-            page = context.new_page()
-            page.goto(url, wait_until="load", timeout=60000)
-            _wait_rendered(page)
-            page.add_script_tag(path=str(AXE_PATH))
-            start = time.perf_counter()
+    def _do_inject():
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
             try:
-                results = page.evaluate("() => axe.run()")
-            except PlaywrightError as e:
-                raise RuntimeError(f"Axe evaluation failed: {e}") from None
-            end = time.perf_counter()
-        finally:
-            browser.close()
-    return results, end - start
+                context = browser.new_context(bypass_csp=True)
+                page = context.new_page()
+                page.goto(url, wait_until="load", timeout=60000)
+                _wait_rendered(page)
+                page.add_script_tag(path=str(AXE_PATH))
+                start = time.perf_counter()
+                try:
+                    results = page.evaluate("() => axe.run()")
+                except PlaywrightError as e:
+                    raise RuntimeError(f"Axe evaluation failed: {e}") from None
+                end = time.perf_counter()
+            finally:
+                browser.close()
+        return results, end - start
+
+    return _run_with_playwright(_do_inject)
 
 
 def _free_port():
@@ -140,23 +172,26 @@ def run_lighthouse(url, workdir, categories="accessibility"):
         "--quiet",
     ]
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=[f"--remote-debugging-port={port}"])
-        try:
-            start = time.perf_counter()
+    def _do_lighthouse():
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, args=[f"--remote-debugging-port={port}"])
             try:
-                subprocess.run(cmd, capture_output=True, text=True,
-                               encoding="utf-8", timeout=180, check=True)
-            except subprocess.CalledProcessError as e:
-                raise RuntimeError(f"Lighthouse failed ({e.returncode}): {e.stderr}") from e
-            except subprocess.TimeoutExpired as e:
-                raise RuntimeError("Lighthouse timed out") from e
-            end = time.perf_counter()
-        finally:
-            browser.close()
+                start = time.perf_counter()
+                try:
+                    subprocess.run(cmd, capture_output=True, text=True,
+                                   encoding="utf-8", timeout=180, check=True)
+                except subprocess.CalledProcessError as e:
+                    raise RuntimeError(f"Lighthouse failed ({e.returncode}): {e.stderr}") from e
+                except subprocess.TimeoutExpired as e:
+                    raise RuntimeError("Lighthouse timed out") from e
+                end = time.perf_counter()
+            finally:
+                browser.close()
 
-    report = json.loads(out.read_text(encoding="utf-8"))
-    return report, end - start
+        report = json.loads(out.read_text(encoding="utf-8"))
+        return report, end - start
+
+    return _run_with_playwright(_do_lighthouse)
 
 
 def run_wave(url, api_key=None, report_type=WAVE_REPORT_TYPE):
