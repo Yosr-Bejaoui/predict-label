@@ -1,19 +1,14 @@
 import csv
-import functools
-import html as html_lib
 import json
 import os
-import re
 import shutil
 import socket
 import subprocess
 import tempfile
-import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -71,22 +66,6 @@ def load_wave_mapping(path=MAPPING_PATH):
                     "mapping_note": row["mapping_note"],
                 })
     return lookup
-
-
-class _QuietHandler(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-def _prepare_html(snap: PageSnapshot) -> str:
-    if re.search(r"<base\s", snap.dom, re.I):
-        return snap.dom
-    base = f'<base href="{html_lib.escape(snap.url, quote=True)}">'
-    head = re.search(r"<head(?:\s[^>]*)?>", snap.dom, re.I)
-    if head:
-        i = head.end()
-        return snap.dom[:i] + base + snap.dom[i:]
-    return base + snap.dom
 
 
 def _wait_rendered(page):
@@ -247,19 +226,8 @@ def run_deterministic_scanners(snapshot: PageSnapshot) -> dict:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        (tmp_path / "index.html").write_text(_prepare_html(snapshot), encoding="utf-8")
-
-        handler = functools.partial(_QuietHandler, directory=str(tmp_path))
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        local_url = f"http://127.0.0.1:{server.server_port}/index.html"
-
-        try:
-            axe_raw, time_a = inject_axe_core(local_url)
-            lh_raw, time_l = run_lighthouse(local_url, tmp_path)
-        finally:
-            server.shutdown()
-            server.server_close()
+        axe_raw, time_a = inject_axe_core(snapshot.url)
+        lh_raw, time_l = run_lighthouse(snapshot.url, tmp_path)
 
     wave_raw = None
     try:
