@@ -71,14 +71,20 @@ def wait_for_rendering(page):
 
 def extract_internal_links(page, base_url):
     links = page.locator("a[href]").evaluate_all("(elements) => elements.map(a => a.href)")
-    base_domain = urlparse(base_url).hostname
+    try:
+        base_domain = urlparse(base_url).hostname
+    except ValueError:
+        return []
     if not base_domain:
         return []
     internal_links = []
 
     for link in links:
         link = urldefrag(link).url  # retirer les fragments
-        parsed_link = urlparse(link)
+        try:
+            parsed_link = urlparse(link)
+        except ValueError:
+            continue
         if parsed_link.scheme not in ("http", "https") or not parsed_link.hostname:
             continue
         if Path(parsed_link.path).suffix.lower() in NON_HTML_EXTENSIONS:
@@ -94,7 +100,19 @@ def capture_page(page, url, index):
 
     start = time.perf_counter()
     try:
-        parsed_url = urlparse(url)
+        try:
+            parsed_url = urlparse(url)
+        except ValueError as e:
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=url,
+                error=f"Malformed URL: {e}",
+            )
         if parsed_url.scheme not in ("http", "https") or not parsed_url.hostname:
             return PageSnapshot(
                 url=url,

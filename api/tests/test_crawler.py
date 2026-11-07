@@ -194,7 +194,6 @@ def test_mailto_and_tel_do_not_crash(base_url):
     assert crawl("tel:+1234567890")[0].status == CrawlStatus.CRAWL_FAILED
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: bad link makes urlparse raise ValueError")
 def test_badly_written_link_does_not_crash(base_url):
     snaps = crawl(base_url + "/bad-link")
     assert snaps[0].status == CrawlStatus.SUCCESS
