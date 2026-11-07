@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -11,8 +12,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
+from playwright.sync_api import sync_playwright
 
 from app.crawler.crawler import CrawlStatus, PageSnapshot
 
@@ -68,6 +70,24 @@ def load_wave_mapping(path=MAPPING_PATH):
     return lookup
 
 
+def _validate_url(url: str) -> None:
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except ValueError as e:
+        raise ValueError(f"Invalid URL: {e}") from None
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(
+            f"Invalid URL: scheme must be http or https with valid hostname, got {url!r}"
+        )
+
+
+def _redact_wave_key(text: str, key: str | None) -> str:
+    if not key:
+        return text
+    redacted = text.replace(key, "[REDACTED]")
+    return re.sub(r"key=[^&\s'\"]+", "key=[REDACTED]", redacted)
+
+
 def _wait_rendered(page):
     try:
         page.wait_for_load_state("networkidle", timeout=10000)
@@ -76,6 +96,10 @@ def _wait_rendered(page):
 
 
 def inject_axe_core(url):
+    _validate_url(url)
+    if not AXE_PATH.is_file():
+        raise RuntimeError(f"axe.min.js not found at {AXE_PATH} (run npm ci)")
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
@@ -83,9 +107,12 @@ def inject_axe_core(url):
             page = context.new_page()
             page.goto(url, wait_until="load", timeout=60000)
             _wait_rendered(page)
-            page.add_script_tag(path=AXE_PATH)
+            page.add_script_tag(path=str(AXE_PATH))
             start = time.perf_counter()
-            results = page.evaluate("() => axe.run()")
+            try:
+                results = page.evaluate("() => axe.run()")
+            except PlaywrightError as e:
+                raise RuntimeError(f"Axe evaluation failed: {e}") from None
             end = time.perf_counter()
         finally:
             browser.close()
@@ -99,6 +126,7 @@ def _free_port():
 
 
 def run_lighthouse(url, workdir, categories="accessibility"):
+    _validate_url(url)
     lighthouse = shutil.which("lighthouse")
     if lighthouse is None:
         raise RuntimeError("lighthouse not found in PATH (npm install -g lighthouse)")
@@ -135,6 +163,7 @@ def run_lighthouse(url, workdir, categories="accessibility"):
 
 
 def run_wave(url, api_key=None, report_type=WAVE_REPORT_TYPE):
+    _validate_url(url)
     api_key = api_key or os.environ.get("WAVE_API_KEY")
     if not api_key:
         raise RuntimeError("WAVE API key missing (set the WAVE_API_KEY environment variable)")
@@ -152,16 +181,20 @@ def run_wave(url, api_key=None, report_type=WAVE_REPORT_TYPE):
         with urllib.request.urlopen(req, timeout=120) as resp:
             report = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"WAVE API HTTP error {e.code}: {e.read().decode('utf-8', 'replace')}") from e
+        body = e.read().decode("utf-8", "replace")
+        msg = f"WAVE API HTTP error {e.code}: {_redact_wave_key(body, api_key)}"
+        raise RuntimeError(msg) from None
     except (urllib.error.URLError, TimeoutError) as e:
-        raise RuntimeError(f"WAVE API request failed: {e}") from e
-    except json.JSONDecodeError as e:
-        raise RuntimeError("WAVE API returned invalid JSON") from e
+        msg = f"WAVE API request failed: {_redact_wave_key(str(e), api_key)}"
+        raise RuntimeError(msg) from None
+    except json.JSONDecodeError:
+        raise RuntimeError("WAVE API returned invalid JSON") from None
     end = time.perf_counter()
 
     status = report.get("status", {})
     if not status.get("success", False):
-        raise RuntimeError(f"WAVE analysis failed: {status.get('error', report)}")
+        err = status.get("error", report)
+        raise RuntimeError(f"WAVE analysis failed: {_redact_wave_key(str(err), api_key)}")
 
     return report, end - start
 

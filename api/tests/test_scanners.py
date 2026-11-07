@@ -62,3 +62,45 @@ def test_tool_isolation_and_result_shape(monkeypatch):
     assert res["wave"]["status"] == "skipped"
     assert "raw" in res["wave"]
     assert "mapped" in res["wave"]
+
+
+def test_url_validation():
+    import pytest
+    from app.scanners.deterministic import _validate_url, run_lighthouse, run_wave
+
+    for bad_url in ("ftp://example.com", "about:blank", "javascript:void(0)", "--flag-injection", "http://"):
+        with pytest.raises(ValueError):
+            _validate_url(bad_url)
+
+        with pytest.raises(ValueError):
+            run_lighthouse(bad_url, "/tmp")
+
+        with pytest.raises(ValueError):
+            run_wave(bad_url, api_key="secret-key")
+
+
+def test_wave_error_redacts_api_key(monkeypatch):
+    import io
+    import urllib.error
+    import urllib.request
+    import pytest
+    from app.scanners.deterministic import run_wave
+
+    secret_key = "SUPER_SECRET_KEY_12345"
+
+    def mock_urlopen(*args, **kwargs):
+        raise urllib.error.HTTPError(
+            url=f"https://wave.webaim.org/api/request?key={secret_key}&url=http://example.com",
+            code=400,
+            msg="Bad Request",
+            hdrs={},
+            fp=io.BytesIO(f"Error for key {secret_key}".encode("utf-8")),
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", mock_urlopen)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        run_wave("http://example.com", api_key=secret_key)
+
+    assert secret_key not in str(exc_info.value)
+    assert "[REDACTED]" in str(exc_info.value)
