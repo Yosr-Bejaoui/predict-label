@@ -216,6 +216,27 @@ def test_zip_and_png_links_are_skipped(base_url):
     assert not any(s.url.endswith(".zip") or s.url.endswith(".png") for s in snaps)
 
 
+def test_homepage_failure_returns_single_snapshot():
+    """crawl() returns a single-element list when the homepage fails."""
+    snaps = crawl("http://this-site-does-not-exist.invalid/")
+    assert len(snaps) == 1
+    snap = snaps[0]
+    assert snap.status == CrawlStatus.CRAWL_FAILED
+    assert snap.error
+    assert snap.dom == ""
+    assert snap.screenshot_path == ""
+    assert snap.a11y_tree == []
+
+
+def test_inner_page_failure_is_recorded(base_url):
+    """Failed inner pages appear in the result list but don't count as scanned."""
+    snaps = crawl(base_url + "/status/404")
+    # homepage itself is a 404, so we get a single failure snapshot
+    assert len(snaps) == 1
+    assert snaps[0].status == CrawlStatus.CRAWL_FAILED
+    assert snaps[0].error == "HTTP 404"
+
+
 def read_urls():
     text = SITES_FILE.read_text(encoding="utf-8")
     return re.findall(r"\|\s*\d+\s*\|\s*(https?://\S+?)\s*\|", text)

@@ -184,8 +184,34 @@ def capture_page(page, url, index, screenshots_dir=None):
         )
 
 
-def crawl(url, max_internal_links=5, screenshots_dir=None):
+def crawl(
+    url: str,
+    max_internal_links: int = 5,
+    screenshots_dir: str | Path | None = None,
+) -> list[PageSnapshot]:
+    """Crawl a website starting at the given homepage URL and follow internal links.
 
+    Args:
+        url: The root/homepage URL to start crawling from.
+        max_internal_links: Maximum number of internal links to successfully crawl
+            in addition to the homepage. Defaults to 5.
+        screenshots_dir: Output directory where screenshots are saved.
+            Defaults to DEFAULT_SCREENSHOTS_DIR (output/screenshots).
+
+    Returns:
+        list[PageSnapshot]: A list of captured page snapshots.
+            - When the homepage fails (e.g. connection refused, unknown host,
+              HTTP status >= 400, or invalid/non-HTTP scheme):
+              Returns a single-element list containing the homepage snapshot with
+              status=CrawlStatus.CRAWL_FAILED, error set to the failure message,
+              dom="", screenshot_path="", and a11y_tree=[]. No internal links are crawled.
+            - When an inner page fails (e.g. HTTP status >= 400 or network error):
+              The failed inner page is recorded in the returned list as a snapshot with
+              status=CrawlStatus.CRAWL_FAILED and error set to the failure message.
+              It is skipped from full scanning (dom="", screenshot_path="", a11y_tree=[])
+              and does NOT count toward the max_internal_links quota of successfully
+              scanned pages. The crawler continues scanning subsequent internal links.
+    """
     snapshots = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
