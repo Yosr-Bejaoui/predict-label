@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 from app.crawler.crawler import CrawlStatus, crawl
 
-SITES_FILE = Path(__file__).parent / "crawler_sites.md"
+SITES_FILE = Path(__file__).resolve().parent.parent.parent / "docs" / "crawler" / "crawler_sites.md"
 
 HTML = "text/html; charset=utf-8"
 

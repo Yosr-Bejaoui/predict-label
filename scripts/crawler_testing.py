@@ -5,9 +5,9 @@ from pathlib import Path
 
 from app.crawler.crawler import CrawlStatus, crawl
 
-HERE = Path(__file__).parent
-SITES_FILE = HERE / "crawler_sites.md"
-RESULTS_FILE = HERE / "results_test1.csv"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SITES_FILE = REPO_ROOT / "docs" / "crawler" / "crawler_sites.md"
+RESULTS_FILE = REPO_ROOT / "docs" / "crawler" / "results_test1.csv"
 
 # Words that show the page is a block page, not the real site
 BLOCK_WORDS = [

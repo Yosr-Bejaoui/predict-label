@@ -84,7 +84,9 @@ class Finding(BaseModel):
         if self.status in ("fail", "needs-review") and (
             not self.evidence or not self.evidence.strip()
         ):
-            raise ValueError(f"Evidence cannot be empty when status is '{self.status}'.")
+            raise ValueError(
+                f"Evidence cannot be empty when status is '{self.status}'."
+            )
         return self
 
 
@@ -135,7 +137,9 @@ class CheckResult(BaseModel):
         if self.status in ("fail", "needs-review") and (
             not self.evidence or not self.evidence.strip()
         ):
-            raise ValueError(f"Evidence cannot be empty when status is '{self.status}'.")
+            raise ValueError(
+                f"Evidence cannot be empty when status is '{self.status}'."
+            )
         return self
 
 
@@ -171,7 +175,9 @@ class NormalizedReport(BaseModel):
         seen = set()
         for check in self.checks:
             if check.check_id in seen:
-                raise ValueError(f"Duplicate check_id '{check.check_id}' found in checks.")
+                raise ValueError(
+                    f"Duplicate check_id '{check.check_id}' found in checks."
+                )
             seen.add(check.check_id)
         return self
 
@@ -234,5 +240,7 @@ class JobResult(BaseModel):
                 raise ValueError("Report must not be None when status is 'done'.")
         else:
             if self.report is not None:
-                raise ValueError(f"Report must be None when status is '{self.status.status}'.")
+                raise ValueError(
+                    f"Report must be None when status is '{self.status.status}'."
+                )
         return self

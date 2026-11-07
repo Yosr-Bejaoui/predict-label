@@ -44,6 +44,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r api/requirements.txt -r api/requirements-dev.txt
 
+      - name: Install Playwright browsers
+        run: python -m playwright install --with-deps chromium
+
       - name: Lint with ruff
         run: ruff check .
 
