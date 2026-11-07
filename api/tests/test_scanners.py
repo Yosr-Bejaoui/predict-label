@@ -331,3 +331,39 @@ def test_mapping_table_verified_column():
         assert row["verified"] in ("yes", "no"), (
             f"Row {row['wcag_id']} has invalid verified value: {row['verified']!r}"
         )
+
+
+def test_axe_path_resolves_from_repo_root(tmp_path, monkeypatch):
+    from app.scanners.deterministic import AXE_PATH
+
+    assert AXE_PATH.is_file(), f"axe.min.js missing at {AXE_PATH}"
+    monkeypatch.chdir(tmp_path)
+    assert AXE_PATH.is_absolute()
+    assert AXE_PATH.is_file()
+
+
+def test_all_axe_rules_in_mapping_exist_in_installed_axe_core():
+    out = subprocess.check_output(
+        [
+            "node",
+            "-e",
+            "console.log(JSON.stringify(require('axe-core').getRules().map(r => r.ruleId)))",
+        ],
+        text=True,
+    )
+    installed_rule_ids = set(json.loads(out))
+    assert len(installed_rule_ids) > 0
+
+    with MAPPING_PATH.open(encoding="utf-8-sig") as f:
+        reader = list(csv.DictReader(f))
+
+    mapped_rule_ids = set()
+    for row in reader:
+        raw_rules = row.get("axe_rule_id", "")
+        for rule in raw_rules.split(";"):
+            r = rule.strip()
+            if r and r.lower() != "none":
+                mapped_rule_ids.add(r)
+
+    missing = sorted(mapped_rule_ids - installed_rule_ids)
+    assert not missing, f"Axe rules in mapping table not in axe-core: {missing}"
