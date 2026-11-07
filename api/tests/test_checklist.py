@@ -91,3 +91,4 @@ def test_checklist_principle_matches_wcag_first_digit() -> None:
         assert r["principle"] == expected_principle, (
             f"Row {r['wcag_id']}: principle '{r['principle']}' expected '{expected_principle}'"
         )
+
