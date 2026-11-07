@@ -188,6 +188,7 @@ def crawl(
     url: str,
     max_internal_links: int = 5,
     screenshots_dir: str | Path | None = None,
+    browser=None,
 ) -> list[PageSnapshot]:
     """Crawl a website starting at the given homepage URL and follow internal links.
 
@@ -197,6 +198,9 @@ def crawl(
             in addition to the homepage. Defaults to 5.
         screenshots_dir: Output directory where screenshots are saved.
             Defaults to DEFAULT_SCREENSHOTS_DIR (output/screenshots).
+        browser: An optional Playwright Browser instance to reuse.
+            When provided, the caller is responsible for its lifecycle.
+            When omitted, a new Chromium browser is launched and closed automatically.
 
     Returns:
         list[PageSnapshot]: A list of captured page snapshots.
@@ -213,14 +217,21 @@ def crawl(
               scanned pages. The crawler continues scanning subsequent internal links.
     """
     snapshots = []
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        page = browser.new_page()
+    own_browser = browser is None
+    pw_context = None
+
+    if own_browser:
+        pw_context = sync_playwright().start()
+        browser = pw_context.chromium.launch(headless=True)
+
+    try:
+        context = browser.new_context()
+        page = context.new_page()
         homepage = capture_page(page, url, 0, screenshots_dir=screenshots_dir)
         snapshots.append(homepage)
 
         if homepage.status == CrawlStatus.CRAWL_FAILED or homepage.error is not None:
-            browser.close()
+            context.close()
             return snapshots
 
         links = extract_internal_links(page, homepage.final_url)
@@ -235,5 +246,10 @@ def crawl(
             if snapshot.status == CrawlStatus.SUCCESS:
                 successful_count += 1
 
-        browser.close()
+        context.close()
+    finally:
+        if own_browser:
+            browser.close()
+            if pw_context:
+                pw_context.stop()
     return snapshots
