@@ -1,2 +1,255 @@
 # Web crawler implementation using Playwright (Phase 2).
 
+import time
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from urllib.parse import urldefrag, urlparse
+
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
+
+
+class CrawlStatus(Enum):
+    SUCCESS = "success"
+    CRAWL_FAILED = "CrawlFailed"
+
+
+@dataclass
+class PageSnapshot:
+    url: str
+    dom: str
+    screenshot_path: str
+    a11y_tree: list
+    load_time_ms: float
+    status: CrawlStatus
+    final_url: str
+    error: str | None = None
+
+
+NON_HTML_EXTENSIONS = {
+    ".pdf",
+    ".zip",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".svg",
+    ".docx",
+    ".doc",
+    ".xlsx",
+    ".xls",
+    ".pptx",
+    ".ppt",
+    ".mp4",
+    ".mp3",
+    ".wav",
+    ".avi",
+    ".mov",
+    ".mkv",
+    ".webm",
+    ".tar",
+    ".gz",
+    ".7z",
+    ".rar",
+    ".exe",
+    ".dmg",
+    ".iso",
+    ".csv",
+}
+
+
+# fonction qui attend le rendu js
+def wait_for_rendering(page):
+    try:
+        page.wait_for_load_state("networkidle", timeout=5000)
+    except PlaywrightTimeoutError:
+        pass
+    page.wait_for_timeout(500)  # timeput lil timeout
+
+
+DEFAULT_SCREENSHOTS_DIR = Path("output/screenshots")
+
+
+def extract_internal_links(page, base_url):
+    links = page.locator("a[href]").evaluate_all("(elements) => elements.map(a => a.href)")
+    try:
+        base_domain = urlparse(base_url).hostname
+    except ValueError:
+        return []
+    if not base_domain:
+        return []
+    internal_links = []
+
+    for link in links:
+        link = urldefrag(link).url  # retirer les fragments
+        try:
+            parsed_link = urlparse(link)
+        except ValueError:
+            continue
+        if parsed_link.scheme not in ("http", "https") or not parsed_link.hostname:
+            continue
+        if Path(parsed_link.path).suffix.lower() in NON_HTML_EXTENSIONS:
+            continue
+        if (
+            parsed_link.hostname == base_domain and link not in internal_links
+        ):  # que les liens internes
+            internal_links.append(link)
+    return internal_links
+
+
+def capture_page(page, url, index, screenshots_dir=None):
+
+    start = time.perf_counter()
+    try:
+        try:
+            parsed_url = urlparse(url)
+        except ValueError as e:
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=url,
+                error=f"Malformed URL: {e}",
+            )
+        if parsed_url.scheme not in ("http", "https") or not parsed_url.hostname:
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=url,
+                error="Only http and https schemes with valid hostnames are supported",
+            )
+
+        response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        if response is not None and response.status >= 400:
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=page.url,
+                error=f"HTTP {response.status}",
+            )
+
+        wait_for_rendering(page)
+        response_time = (time.perf_counter() - start) * 1000
+        dom = page.content()
+        site_name = (parsed_url.hostname or "unknown").replace(".", "_")
+        base_screenshots_dir = (
+            Path(screenshots_dir) if screenshots_dir is not None else DEFAULT_SCREENSHOTS_DIR
+        )
+        screenshots_folder = base_screenshots_dir / site_name
+        screenshots_folder.mkdir(parents=True, exist_ok=True)
+        screenshot_file = screenshots_folder / f"page_{index}.png"
+        page.screenshot(path=str(screenshot_file), full_page=True)
+
+        session = page.context.new_cdp_session(page)
+
+        try:
+            result = session.send("Accessibility.getFullAXTree")
+            accessibility_tree = result.get("nodes", [])
+        finally:
+            session.detach()
+
+        return PageSnapshot(
+            url=url,
+            dom=dom,
+            screenshot_path=str(screenshot_file),
+            a11y_tree=accessibility_tree,
+            load_time_ms=round(response_time, 2),
+            status=CrawlStatus.SUCCESS,
+            final_url=page.url,
+        )
+
+    except PlaywrightError as e:
+        return PageSnapshot(
+            url=url,
+            dom="",
+            screenshot_path="",
+            a11y_tree=[],
+            load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+            status=CrawlStatus.CRAWL_FAILED,
+            final_url=page.url,
+            error=str(e),
+        )
+
+
+def crawl(
+    url: str,
+    max_internal_links: int = 5,
+    screenshots_dir: str | Path | None = None,
+    browser=None,
+) -> list[PageSnapshot]:
+    """Crawl a website starting at the given homepage URL and follow internal links.
+
+    Args:
+        url: The root/homepage URL to start crawling from.
+        max_internal_links: Maximum number of internal links to successfully crawl
+            in addition to the homepage. Defaults to 5.
+        screenshots_dir: Output directory where screenshots are saved.
+            Defaults to DEFAULT_SCREENSHOTS_DIR (output/screenshots).
+        browser: An optional Playwright Browser instance to reuse.
+            When provided, the caller is responsible for its lifecycle.
+            When omitted, a new Chromium browser is launched and closed automatically.
+
+    Returns:
+        list[PageSnapshot]: A list of captured page snapshots.
+            - When the homepage fails (e.g. connection refused, unknown host,
+              HTTP status >= 400, or invalid/non-HTTP scheme):
+              Returns a single-element list containing the homepage snapshot with
+              status=CrawlStatus.CRAWL_FAILED, error set to the failure message,
+              dom="", screenshot_path="", and a11y_tree=[]. No internal links are crawled.
+            - When an inner page fails (e.g. HTTP status >= 400 or network error):
+              The failed inner page is recorded in the returned list as a snapshot with
+              status=CrawlStatus.CRAWL_FAILED and error set to the failure message.
+              It is skipped from full scanning (dom="", screenshot_path="", a11y_tree=[])
+              and does NOT count toward the max_internal_links quota of successfully
+              scanned pages. The crawler continues scanning subsequent internal links.
+    """
+    snapshots = []
+    own_browser = browser is None
+    pw_context = None
+
+    if own_browser:
+        pw_context = sync_playwright().start()
+        browser = pw_context.chromium.launch(headless=True)
+
+    try:
+        context = browser.new_context()
+        page = context.new_page()
+        homepage = capture_page(page, url, 0, screenshots_dir=screenshots_dir)
+        snapshots.append(homepage)
+
+        if homepage.status == CrawlStatus.CRAWL_FAILED or homepage.error is not None:
+            context.close()
+            return snapshots
+
+        links = extract_internal_links(page, homepage.final_url)
+        successful_count = 0
+        for link in links:
+            if successful_count >= max_internal_links:
+                break
+            snapshot = capture_page(
+                page, link, len(snapshots), screenshots_dir=screenshots_dir
+            )
+            snapshots.append(snapshot)
+            if snapshot.status == CrawlStatus.SUCCESS:
+                successful_count += 1
+
+        context.close()
+    finally:
+        if own_browser:
+            browser.close()
+            if pw_context:
+                pw_context.stop()
+    return snapshots
