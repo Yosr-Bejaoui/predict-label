@@ -367,3 +367,10 @@ def test_all_axe_rules_in_mapping_exist_in_installed_axe_core():
 
     missing = sorted(mapped_rule_ids - installed_rule_ids)
     assert not missing, f"Axe rules in mapping table not in axe-core: {missing}"
+
+
+def test_crawl_status_identity_across_modules():
+    import app.crawler.crawler as c1
+    import app.scanners.deterministic as s1
+
+    assert c1.CrawlStatus is s1.CrawlStatus
