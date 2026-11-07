@@ -98,6 +98,11 @@ def require_chromium():
         pytest.skip("Chromium is not installed: run 'playwright install chromium'")
 
 
+@pytest.fixture(autouse=True)
+def _use_tmp_screenshots(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.crawler.crawler.DEFAULT_SCREENSHOTS_DIR", tmp_path / "screenshots")
+
+
 @pytest.fixture(scope="module")
 def base_url():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -117,9 +122,11 @@ def test_homepage_is_captured(base_url):
     assert home.final_url.startswith(base_url)
 
 
-def test_screenshot_and_a11y_tree_exist(base_url):
-    home = crawl(base_url + "/")[0]
+def test_screenshot_and_a11y_tree_exist(base_url, tmp_path):
+    custom_dir = tmp_path / "custom_screenshots"
+    home = crawl(base_url + "/", screenshots_dir=custom_dir)[0]
     assert Path(home.screenshot_path).exists()
+    assert str(custom_dir) in str(home.screenshot_path)
     assert isinstance(home.a11y_tree, list)
     assert len(home.a11y_tree) > 0
 

@@ -69,6 +69,9 @@ def wait_for_rendering(page):
     page.wait_for_timeout(500)  # timeput lil timeout
 
 
+DEFAULT_SCREENSHOTS_DIR = Path("output/screenshots")
+
+
 def extract_internal_links(page, base_url):
     links = page.locator("a[href]").evaluate_all("(elements) => elements.map(a => a.href)")
     try:
@@ -96,7 +99,7 @@ def extract_internal_links(page, base_url):
     return internal_links
 
 
-def capture_page(page, url, index):
+def capture_page(page, url, index, screenshots_dir=None):
 
     start = time.perf_counter()
     try:
@@ -142,10 +145,13 @@ def capture_page(page, url, index):
         response_time = (time.perf_counter() - start) * 1000
         dom = page.content()
         site_name = (parsed_url.hostname or "unknown").replace(".", "_")
-        SCREENSHOTS_DIR = Path(__file__).resolve().parent / "screenshots" / site_name
-        SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
-        screenshot_path = SCREENSHOTS_DIR / f"page_{index}.png"
-        page.screenshot(path=screenshot_path, full_page=True)
+        base_screenshots_dir = (
+            Path(screenshots_dir) if screenshots_dir is not None else DEFAULT_SCREENSHOTS_DIR
+        )
+        screenshots_folder = base_screenshots_dir / site_name
+        screenshots_folder.mkdir(parents=True, exist_ok=True)
+        screenshot_file = screenshots_folder / f"page_{index}.png"
+        page.screenshot(path=str(screenshot_file), full_page=True)
 
         session = page.context.new_cdp_session(page)
 
@@ -158,7 +164,7 @@ def capture_page(page, url, index):
         return PageSnapshot(
             url=url,
             dom=dom,
-            screenshot_path=screenshot_path,
+            screenshot_path=str(screenshot_file),
             a11y_tree=accessibility_tree,
             load_time_ms=round(response_time, 2),
             status=CrawlStatus.SUCCESS,
@@ -178,13 +184,13 @@ def capture_page(page, url, index):
         )
 
 
-def crawl(url, max_internal_links=5):
+def crawl(url, max_internal_links=5, screenshots_dir=None):
 
     snapshots = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         page = browser.new_page()
-        homepage = capture_page(page, url, 0)
+        homepage = capture_page(page, url, 0, screenshots_dir=screenshots_dir)
         snapshots.append(homepage)
 
         if homepage.status == CrawlStatus.CRAWL_FAILED or homepage.error is not None:
@@ -196,7 +202,9 @@ def crawl(url, max_internal_links=5):
         for link in links:
             if successful_count >= max_internal_links:
                 break
-            snapshot = capture_page(page, link, len(snapshots))
+            snapshot = capture_page(
+                page, link, len(snapshots), screenshots_dir=screenshots_dir
+            )
             snapshots.append(snapshot)
             if snapshot.status == CrawlStatus.SUCCESS:
                 successful_count += 1
