@@ -58,7 +58,18 @@ def capture_page(page, url, index):
 
     start = time.perf_counter()
     try:
-        page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        if response is not None and response.status >= 400:
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=page.url,
+                error=f"HTTP {response.status}",
+            )
 
         wait_for_rendering(page)
         response_time = (time.perf_counter() - start) * 1000
@@ -109,15 +120,19 @@ def crawl(url, max_internal_links=5):
         homepage = capture_page(page, url, 0)
         snapshots.append(homepage)
 
-        if homepage.error is not None:
+        if homepage.status == CrawlStatus.CRAWL_FAILED or homepage.error is not None:
             browser.close()
             return snapshots
 
         links = extract_internal_links(page, homepage.final_url)
-        selected_links = links[:max_internal_links]
-        for index, link in enumerate(selected_links, start=1):
-            snapshot = capture_page(page, link, index)
+        successful_count = 0
+        for link in links:
+            if successful_count >= max_internal_links:
+                break
+            snapshot = capture_page(page, link, len(snapshots))
             snapshots.append(snapshot)
+            if snapshot.status == CrawlStatus.SUCCESS:
+                successful_count += 1
 
         browser.close()
     return snapshots

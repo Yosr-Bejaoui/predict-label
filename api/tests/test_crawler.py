@@ -159,12 +159,10 @@ def test_connection_refused_gives_crawl_failed():
     assert snaps[0].status == CrawlStatus.CRAWL_FAILED
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: HTTP status is never checked")
 def test_http_403_is_a_failure(base_url):
     assert crawl(base_url + "/status/403")[0].status == CrawlStatus.CRAWL_FAILED
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: HTTP status is never checked")
 def test_http_404_is_a_failure(base_url):
     assert crawl(base_url + "/status/404")[0].status == CrawlStatus.CRAWL_FAILED
 
