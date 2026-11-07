@@ -185,6 +185,29 @@ def test_wave_no_api_key_skips(monkeypatch):
     assert "WAVE API key missing" in result["wave"]["error"]
 
 
+def test_wave_scope_parameter(monkeypatch):
+    monkeypatch.setenv("WAVE_API_KEY", "test-key")
+    snap = PageSnapshot(
+        url="http://example.com/subpage",
+        dom="<html><body><h1>Subpage</h1></body></html>",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=10.0,
+        status=CrawlStatus.SUCCESS,
+        final_url="http://example.com/subpage",
+    )
+
+    # 1. wave_scope = homepage_only on inner page (is_homepage=False) -> skipped
+    res = run_deterministic_scanners(snap, wave_scope="homepage_only", is_homepage=False)
+    assert res["wave"]["status"] == "skipped"
+    assert "wave_scope" in res["wave"]["error"]
+
+    # 2. wave_scope = none -> skipped even on homepage
+    res_none = run_deterministic_scanners(snap, wave_scope="none", is_homepage=True)
+    assert res_none["wave"]["status"] == "skipped"
+    assert "wave_scope" in res_none["wave"]["error"]
+
+
 # 8d: one tool failing does not stop the other two
 def test_one_tool_failing_does_not_stop_others(local_page_url, monkeypatch):
     # Lighthouse fails (missing CLI)

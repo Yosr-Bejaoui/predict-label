@@ -245,7 +245,12 @@ def map_wave_to_wcag(report, mapping=None):
             "summary": summary}
 
 
-def run_deterministic_scanners(snapshot: PageSnapshot, api_key: str | None = None) -> dict:
+def run_deterministic_scanners(
+    snapshot: PageSnapshot,
+    api_key: str | None = None,
+    wave_scope: str = "homepage_only",
+    is_homepage: bool = True,
+) -> dict:
     if snapshot.status == CrawlStatus.CRAWL_FAILED:
         return {
             "axe": {"status": "skipped", "raw": None, "error": "Crawl failed", "time": 0.0},
@@ -272,33 +277,42 @@ def run_deterministic_scanners(snapshot: PageSnapshot, api_key: str | None = Non
 
     # 3. WAVE
     t0 = time.perf_counter()
-    effective_key = api_key or os.environ.get("WAVE_API_KEY")
-    if not effective_key:
+    if wave_scope == "none" or (wave_scope == "homepage_only" and not is_homepage):
         wave_res = {
             "status": "skipped",
             "raw": None,
             "mapped": None,
-            "error": "WAVE API key missing (set the WAVE_API_KEY environment variable)",
+            "error": f"WAVE skipped by wave_scope setting ({wave_scope})",
             "time": 0.0,
         }
     else:
-        try:
-            wave_report, time_w = run_wave(snapshot.url, api_key=effective_key)
+        effective_key = api_key or os.environ.get("WAVE_API_KEY")
+        if not effective_key:
             wave_res = {
-                "status": "ok",
-                "raw": wave_report,
-                "mapped": map_wave_to_wcag(wave_report),
-                "error": None,
-                "time": round(time_w, 2),
-            }
-        except Exception as e:
-            wave_res = {
-                "status": "error",
+                "status": "skipped",
                 "raw": None,
                 "mapped": None,
-                "error": str(e),
-                "time": round(time.perf_counter() - t0, 2),
+                "error": "WAVE API key missing (set the WAVE_API_KEY environment variable)",
+                "time": 0.0,
             }
+        else:
+            try:
+                wave_report, time_w = run_wave(snapshot.url, api_key=effective_key)
+                wave_res = {
+                    "status": "ok",
+                    "raw": wave_report,
+                    "mapped": map_wave_to_wcag(wave_report),
+                    "error": None,
+                    "time": round(time_w, 2),
+                }
+            except Exception as e:
+                wave_res = {
+                    "status": "error",
+                    "raw": None,
+                    "mapped": None,
+                    "error": str(e),
+                    "time": round(time.perf_counter() - t0, 2),
+                }
 
     return {
         "axe": axe_res,
