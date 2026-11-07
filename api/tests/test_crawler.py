@@ -26,6 +26,7 @@ INDEX = """<html><body><h1>Home page</h1>
 <a href="/image.png">PNG</a>
 <a href="https://example.org/">External</a>
 <a href="mailto:test@test.com">Mail</a>
+<a href="tel:+1234567890">Tel</a>
 </body></html>"""
 
 JS_PAGE = """<html><body><div id="app"></div>
@@ -181,10 +182,16 @@ def test_http_404_is_a_failure(base_url):
     assert crawl(base_url + "/status/404")[0].status == CrawlStatus.CRAWL_FAILED
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: hostname is None, AttributeError")
 def test_about_blank_does_not_crash():
     snaps = crawl("about:blank")
     assert snaps[0].status == CrawlStatus.CRAWL_FAILED
+
+
+def test_mailto_and_tel_do_not_crash(base_url):
+    snaps = crawl(base_url + "/")
+    assert not any(s.url.startswith("mailto:") or s.url.startswith("tel:") for s in snaps)
+    assert crawl("mailto:test@test.com")[0].status == CrawlStatus.CRAWL_FAILED
+    assert crawl("tel:+1234567890")[0].status == CrawlStatus.CRAWL_FAILED
 
 
 @pytest.mark.xfail(strict=True, reason="BUG: bad link makes urlparse raise ValueError")

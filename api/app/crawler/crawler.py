@@ -72,12 +72,14 @@ def wait_for_rendering(page):
 def extract_internal_links(page, base_url):
     links = page.locator("a[href]").evaluate_all("(elements) => elements.map(a => a.href)")
     base_domain = urlparse(base_url).hostname
+    if not base_domain:
+        return []
     internal_links = []
 
     for link in links:
         link = urldefrag(link).url  # retirer les fragments
         parsed_link = urlparse(link)
-        if parsed_link.scheme not in ("http", "https"):
+        if parsed_link.scheme not in ("http", "https") or not parsed_link.hostname:
             continue
         if Path(parsed_link.path).suffix.lower() in NON_HTML_EXTENSIONS:
             continue
@@ -92,6 +94,19 @@ def capture_page(page, url, index):
 
     start = time.perf_counter()
     try:
+        parsed_url = urlparse(url)
+        if parsed_url.scheme not in ("http", "https") or not parsed_url.hostname:
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=url,
+                error="Only http and https schemes with valid hostnames are supported",
+            )
+
         response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
         if response is not None and response.status >= 400:
             return PageSnapshot(
@@ -108,7 +123,7 @@ def capture_page(page, url, index):
         wait_for_rendering(page)
         response_time = (time.perf_counter() - start) * 1000
         dom = page.content()
-        site_name = urlparse(url).hostname.replace(".", "_")
+        site_name = (parsed_url.hostname or "unknown").replace(".", "_")
         SCREENSHOTS_DIR = Path(__file__).resolve().parent / "screenshots" / site_name
         SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
         screenshot_path = SCREENSHOTS_DIR / f"page_{index}.png"
