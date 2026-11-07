@@ -83,3 +83,13 @@ All three deterministic scanners (`axe-core`, `Lighthouse`, and `WAVE`) now eval
 - **Consistency**: All tools evaluate the exact same URL under real network, CSS, and dynamic DOM conditions.
 - **Simplicity**: Eliminates the overhead and socket port race conditions of ephemeral local HTTP servers per snapshot.
 - **Fair Comparison**: Discrepancies between tool findings accurately reflect differences in rules, not environment.
+
+---
+
+## WCAG Mapping Table & Verification Status
+
+The correlation between deterministic tool rules and WCAG criteria is maintained in `data/mapping_table_1.csv`.
+
+The `verified` column in `data/mapping_table_1.csv` covers WAVE codes only:
+- **`verified = no`**: Assigned to all 22 criteria where WAVE codes were drafted from memory and have not yet been validated against official WebAIM documentation.
+- **`verified = yes`**: Assigned to the remaining 56 criteria where `wave_code = none` (no automated WAVE rules claimed).
