@@ -318,3 +318,16 @@ def test_url_validation():
 
         with pytest.raises(ValueError):
             run_wave(bad_url, api_key="secret-key")
+
+
+def test_mapping_table_verified_column():
+    assert MAPPING_PATH.is_file()
+    with MAPPING_PATH.open(encoding="utf-8-sig") as f:
+        reader = list(csv.DictReader(f))
+
+    assert len(reader) > 0
+    assert "verified" in reader[0], "Column 'verified' missing from mapping table"
+    for row in reader:
+        assert row["verified"] in ("yes", "no"), (
+            f"Row {row['wcag_id']} has invalid verified value: {row['verified']!r}"
+        )
