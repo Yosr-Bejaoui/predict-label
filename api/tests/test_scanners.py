@@ -1,7 +1,8 @@
 import csv
 from pathlib import Path
 
-from app.scanners.deterministic import MAPPING_PATH, load_wave_mapping
+from app.crawler.crawler import CrawlStatus, PageSnapshot
+from app.scanners.deterministic import MAPPING_PATH, load_wave_mapping, run_deterministic_scanners
 
 
 def test_load_wave_mapping_and_checklist_consistency():
@@ -20,3 +21,20 @@ def test_load_wave_mapping_and_checklist_consistency():
 
     missing = all_mapped_wcag_ids - checklist_ids
     assert not missing, f"WCAG IDs in mapping table not in checklist: {missing}"
+
+
+def test_crawl_failed_snapshot_skips_all_scanners():
+    failed_snap = PageSnapshot(
+        url="http://example.com/failed",
+        dom="",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=10.0,
+        status=CrawlStatus.CRAWL_FAILED,
+        final_url="http://example.com/failed",
+        error="Connection refused",
+    )
+    result = run_deterministic_scanners(failed_snap)
+    for tool in ("axe", "lighthouse", "wave"):
+        assert tool in result
+        assert result[tool]["status"] == "skipped"

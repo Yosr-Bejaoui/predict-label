@@ -13,12 +13,13 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+from app.crawler.crawler import CrawlStatus, PageSnapshot
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 AXE_PATH = REPO_ROOT / "node_modules" / "axe-core" / "axe.min.js"
@@ -72,26 +73,20 @@ def load_wave_mapping(path=MAPPING_PATH):
     return lookup
 
 
-@dataclass
-class Snapshot:
-    url: str
-    html: str
-
-
 class _QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
 
-def _prepare_html(snap):
-    if re.search(r"<base\s", snap.html, re.I):
-        return snap.html
+def _prepare_html(snap: PageSnapshot) -> str:
+    if re.search(r"<base\s", snap.dom, re.I):
+        return snap.dom
     base = f'<base href="{html_lib.escape(snap.url, quote=True)}">'
-    head = re.search(r"<head(?:\s[^>]*)?>", snap.html, re.I)
+    head = re.search(r"<head(?:\s[^>]*)?>", snap.dom, re.I)
     if head:
         i = head.end()
-        return snap.html[:i] + base + snap.html[i:]
-    return base + snap.html
+        return snap.dom[:i] + base + snap.dom[i:]
+    return base + snap.dom
 
 
 def _wait_rendered(page):
@@ -241,7 +236,15 @@ def map_wave_to_wcag(report, mapping=None):
             "summary": summary}
 
 
-def run_deterministic_scanners(snapshot) -> dict:
+def run_deterministic_scanners(snapshot: PageSnapshot) -> dict:
+    if snapshot.status == CrawlStatus.CRAWL_FAILED:
+        skipped = {"status": "skipped", "raw": None, "error": "Crawl failed", "time": 0.0}
+        return {
+            "axe": skipped,
+            "lighthouse": skipped,
+            "wave": skipped,
+        }
+
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "index.html").write_text(_prepare_html(snapshot), encoding="utf-8")
@@ -276,23 +279,19 @@ def run_deterministic_scanners(snapshot) -> dict:
     }
 
 
-def capture_snapshot(url) -> Snapshot:
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        try:
-            page = browser.new_context().new_page()
-            page.goto(url, wait_until="load", timeout=60000)
-            _wait_rendered(page)
-            return Snapshot(url=page.url, html=page.content())
-        finally:
-            browser.close()
-
-
 if __name__ == "__main__":
     TEST_URL = "https://www.w3.org/WAI/demos/bad/before/home.html"
 
-    snap = capture_snapshot(TEST_URL)
-    print(f"Snapshot: {len(snap.html)} chars from {snap.url}")
+    snap = PageSnapshot(
+        url=TEST_URL,
+        dom="<html><body><h1>Test</h1></body></html>",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=0.0,
+        status=CrawlStatus.SUCCESS,
+        final_url=TEST_URL,
+    )
+    print(f"Snapshot: {len(snap.dom)} chars from {snap.url}")
 
     final = run_deterministic_scanners(snap)
 
