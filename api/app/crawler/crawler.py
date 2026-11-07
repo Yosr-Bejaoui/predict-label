@@ -28,6 +28,38 @@ class PageSnapshot:
     error: str | None = None
 
 
+NON_HTML_EXTENSIONS = {
+    ".pdf",
+    ".zip",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".svg",
+    ".docx",
+    ".doc",
+    ".xlsx",
+    ".xls",
+    ".pptx",
+    ".ppt",
+    ".mp4",
+    ".mp3",
+    ".wav",
+    ".avi",
+    ".mov",
+    ".mkv",
+    ".webm",
+    ".tar",
+    ".gz",
+    ".7z",
+    ".rar",
+    ".exe",
+    ".dmg",
+    ".iso",
+    ".csv",
+}
+
+
 # fonction qui attend le rendu js
 def wait_for_rendering(page):
     try:
@@ -46,6 +78,8 @@ def extract_internal_links(page, base_url):
         link = urldefrag(link).url  # retirer les fragments
         parsed_link = urlparse(link)
         if parsed_link.scheme not in ("http", "https"):
+            continue
+        if Path(parsed_link.path).suffix.lower() in NON_HTML_EXTENSIONS:
             continue
         if (
             parsed_link.hostname == base_domain and link not in internal_links

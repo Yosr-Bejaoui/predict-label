@@ -22,6 +22,8 @@ INDEX = """<html><body><h1>Home page</h1>
 <a href="/js">JS</a>
 <a href="/arabic">Arabic</a>
 <a href="/file.pdf">PDF</a>
+<a href="/archive.zip">ZIP</a>
+<a href="/image.png">PNG</a>
 <a href="https://example.org/">External</a>
 <a href="mailto:test@test.com">Mail</a>
 </body></html>"""
@@ -51,6 +53,18 @@ PAGES = {
         b"%PDF-1.4 fake",
         "application/pdf",
         {"Content-Disposition": "attachment; filename=file.pdf"},
+    ),
+    "/archive.zip": (
+        200,
+        b"PK fake zip",
+        "application/zip",
+        {"Content-Disposition": "attachment; filename=archive.zip"},
+    ),
+    "/image.png": (
+        200,
+        b"\x89PNG fake",
+        "image/png",
+        {},
     ),
 }
 
@@ -179,10 +193,14 @@ def test_badly_written_link_does_not_crash(base_url):
     assert snaps[0].status == CrawlStatus.SUCCESS
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: PDF links are visited and fail")
 def test_pdf_links_are_skipped(base_url):
     snaps = crawl(base_url + "/")
     assert not any(s.url.endswith(".pdf") for s in snaps)
+
+
+def test_zip_and_png_links_are_skipped(base_url):
+    snaps = crawl(base_url + "/")
+    assert not any(s.url.endswith(".zip") or s.url.endswith(".png") for s in snaps)
 
 
 def read_urls():
