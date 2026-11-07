@@ -38,3 +38,27 @@ def test_crawl_failed_snapshot_skips_all_scanners():
     for tool in ("axe", "lighthouse", "wave"):
         assert tool in result
         assert result[tool]["status"] == "skipped"
+        assert result[tool]["time"] == 0.0
+
+
+def test_tool_isolation_and_result_shape(monkeypatch):
+    monkeypatch.delenv("WAVE_API_KEY", raising=False)
+    snap = PageSnapshot(
+        url="http://example.com",
+        dom="<html><body><h1>Test</h1></body></html>",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=10.0,
+        status=CrawlStatus.SUCCESS,
+        final_url="http://example.com",
+    )
+    res = run_deterministic_scanners(snap)
+    assert set(res.keys()) == {"axe", "lighthouse", "wave"}
+    for tool in ("axe", "lighthouse"):
+        assert res[tool]["status"] in ("ok", "error", "skipped")
+        assert "raw" in res[tool]
+        assert "error" in res[tool]
+        assert isinstance(res[tool]["time"], float)
+    assert res["wave"]["status"] == "skipped"
+    assert "raw" in res["wave"]
+    assert "mapped" in res["wave"]

@@ -215,35 +215,65 @@ def map_wave_to_wcag(report, mapping=None):
             "summary": summary}
 
 
-def run_deterministic_scanners(snapshot: PageSnapshot) -> dict:
+def run_deterministic_scanners(snapshot: PageSnapshot, api_key: str | None = None) -> dict:
     if snapshot.status == CrawlStatus.CRAWL_FAILED:
-        skipped = {"status": "skipped", "raw": None, "error": "Crawl failed", "time": 0.0}
         return {
-            "axe": skipped,
-            "lighthouse": skipped,
-            "wave": skipped,
+            "axe": {"status": "skipped", "raw": None, "error": "Crawl failed", "time": 0.0},
+            "lighthouse": {"status": "skipped", "raw": None, "error": "Crawl failed", "time": 0.0},
+            "wave": {"status": "skipped", "raw": None, "mapped": None, "error": "Crawl failed", "time": 0.0},
         }
 
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_path = Path(tmp)
-        axe_raw, time_a = inject_axe_core(snapshot.url)
-        lh_raw, time_l = run_lighthouse(snapshot.url, tmp_path)
-
-    wave_raw = None
+    # 1. axe-core
+    t0 = time.perf_counter()
     try:
-        wave_report, time_w = run_wave(snapshot.url)
-        wave_raw = {
-            "results": wave_report,
-            "mapped": map_wave_to_wcag(wave_report),
-            "time": time_w,
+        axe_raw, time_a = inject_axe_core(snapshot.url)
+        axe_res = {"status": "ok", "raw": axe_raw, "error": None, "time": round(time_a, 2)}
+    except Exception as e:
+        axe_res = {"status": "error", "raw": None, "error": str(e), "time": round(time.perf_counter() - t0, 2)}
+
+    # 2. Lighthouse
+    t0 = time.perf_counter()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            lh_raw, time_l = run_lighthouse(snapshot.url, tmp)
+        lh_res = {"status": "ok", "raw": lh_raw, "error": None, "time": round(time_l, 2)}
+    except Exception as e:
+        lh_res = {"status": "error", "raw": None, "error": str(e), "time": round(time.perf_counter() - t0, 2)}
+
+    # 3. WAVE
+    t0 = time.perf_counter()
+    effective_key = api_key or os.environ.get("WAVE_API_KEY")
+    if not effective_key:
+        wave_res = {
+            "status": "skipped",
+            "raw": None,
+            "mapped": None,
+            "error": "WAVE API key missing (set the WAVE_API_KEY environment variable)",
+            "time": 0.0,
         }
-    except RuntimeError as e:
-        print(f"WAVE skipped: {e}")
+    else:
+        try:
+            wave_report, time_w = run_wave(snapshot.url, api_key=effective_key)
+            wave_res = {
+                "status": "ok",
+                "raw": wave_report,
+                "mapped": map_wave_to_wcag(wave_report),
+                "error": None,
+                "time": round(time_w, 2),
+            }
+        except Exception as e:
+            wave_res = {
+                "status": "error",
+                "raw": None,
+                "mapped": None,
+                "error": str(e),
+                "time": round(time.perf_counter() - t0, 2),
+            }
 
     return {
-        "axe": {"results": axe_raw, "time": time_a},
-        "lighthouse": {"results": lh_raw, "time": time_l},
-        "wave": wave_raw,
+        "axe": axe_res,
+        "lighthouse": lh_res,
+        "wave": wave_res,
     }
 
 

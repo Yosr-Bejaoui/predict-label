@@ -15,3 +15,4 @@ All three deterministic scanners (`axe-core`, `Lighthouse`, and `WAVE`) now targ
 - **Consistency**: All tools evaluate the exact same URL under real network, CSS, and dynamic DOM conditions.
 - **Simplicity & Performance**: Eliminates the overhead, socket contention, and potential failures of running ephemeral local HTTP servers per page snapshot.
 - **Fair Comparison**: Discrepancies between tool findings reflect differing rule engines and heuristics, not environmental differences in what was served to each tool.
+
