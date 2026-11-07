@@ -1,8 +1,58 @@
 import csv
+import io
+import json
+import shutil
+import subprocess
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
+
 from app.crawler.crawler import CrawlStatus, PageSnapshot
-from app.scanners.deterministic import MAPPING_PATH, load_wave_mapping, run_deterministic_scanners
+from app.scanners.deterministic import (
+    MAPPING_PATH,
+    _validate_url,
+    inject_axe_core,
+    load_wave_mapping,
+    run_deterministic_scanners,
+    run_lighthouse,
+    run_wave,
+)
+
+HTML_WITH_MISSING_ALT = """<!DOCTYPE html>
+<html lang="en">
+<head><title>Accessibility Test</title></head>
+<body>
+  <h1>Sample Test Page</h1>
+  <img src="test.jpg">
+</body>
+</html>"""
+
+
+class _TestServerHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        data = HTML_WITH_MISSING_ALT.encode("utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+@pytest.fixture(scope="module")
+def local_page_url():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _TestServerHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
 
 
 def test_load_wave_mapping_and_checklist_consistency():
@@ -23,6 +73,163 @@ def test_load_wave_mapping_and_checklist_consistency():
     assert not missing, f"WCAG IDs in mapping table not in checklist: {missing}"
 
 
+# 8a: axe finds the missing-alt violation in raw JSON
+def test_axe_finds_missing_alt_violation(local_page_url):
+    raw_results, duration = inject_axe_core(local_page_url)
+    assert isinstance(raw_results, dict)
+    assert duration > 0.0
+    violations = raw_results.get("violations", [])
+    violation_ids = [v["id"] for v in violations]
+    assert "image-alt" in violation_ids
+
+
+# 8b: Lighthouse with subprocess mocked: ok, timeout, CLI missing
+def test_lighthouse_mocked_ok(tmp_path, monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/local/bin/lighthouse")
+
+    def mock_subprocess_run(cmd, *args, **kwargs):
+        # cmd contains --output-path=<out>
+        for arg in cmd:
+            if arg.startswith("--output-path="):
+                out_path = Path(arg.split("=", 1)[1])
+                out_path.write_text(
+                    json.dumps({"categories": {"accessibility": {"score": 0.92}}}),
+                    encoding="utf-8",
+                )
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
+    report, duration = run_lighthouse("http://127.0.0.1:8000/", tmp_path)
+    assert report["categories"]["accessibility"]["score"] == 0.92
+    assert duration >= 0.0
+
+
+def test_lighthouse_mocked_timeout(tmp_path, monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/local/bin/lighthouse")
+
+    def mock_subprocess_timeout(cmd, *args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=180)
+
+    monkeypatch.setattr(subprocess, "run", mock_subprocess_timeout)
+    with pytest.raises(RuntimeError, match="Lighthouse timed out"):
+        run_lighthouse("http://127.0.0.1:8000/", tmp_path)
+
+
+def test_lighthouse_mocked_cli_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda cmd: None)
+    with pytest.raises(RuntimeError, match="lighthouse not found in PATH"):
+        run_lighthouse("http://127.0.0.1:8000/", tmp_path)
+
+
+# 8c: WAVE with HTTP mocked: ok, HTTP error, no API key -> "skipped"
+def test_wave_mocked_ok(monkeypatch):
+    mock_response_data = {
+        "status": {"success": True, "httpstatuscode": 200},
+        "categories": {
+            "error": {
+                "count": 1,
+                "items": {
+                    "alt_missing": {
+                        "description": "Missing alternative text",
+                        "count": 1,
+                    }
+                },
+            }
+        },
+    }
+
+    class MockResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self):
+            return json.dumps(mock_response_data).encode("utf-8")
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=120: MockResponse())
+    report, duration = run_wave("http://example.com", api_key="dummy-key")
+    assert report["status"]["success"] is True
+    assert duration >= 0.0
+
+
+def test_wave_mocked_http_error(monkeypatch):
+    def mock_urlopen_err(*args, **kwargs):
+        raise urllib.error.HTTPError(
+            url="https://wave.webaim.org/api/request",
+            code=403,
+            msg="Forbidden",
+            hdrs={},
+            fp=io.BytesIO(b"Credits expired"),
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", mock_urlopen_err)
+    with pytest.raises(RuntimeError, match="WAVE API HTTP error 403"):
+        run_wave("http://example.com", api_key="dummy-key")
+
+
+def test_wave_no_api_key_skips(monkeypatch):
+    monkeypatch.delenv("WAVE_API_KEY", raising=False)
+    snap = PageSnapshot(
+        url="http://example.com",
+        dom="<html><body><h1>Test</h1></body></html>",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=10.0,
+        status=CrawlStatus.SUCCESS,
+        final_url="http://example.com",
+    )
+    result = run_deterministic_scanners(snap, api_key=None)
+    assert result["wave"]["status"] == "skipped"
+    assert "WAVE API key missing" in result["wave"]["error"]
+
+
+# 8d: one tool failing does not stop the other two
+def test_one_tool_failing_does_not_stop_others(local_page_url, monkeypatch):
+    # Lighthouse fails (missing CLI)
+    monkeypatch.setattr(shutil, "which", lambda cmd: None)
+
+    # Wave succeeds with mock
+    mock_wave = {
+        "status": {"success": True},
+        "categories": {"error": {"count": 0, "items": {}}},
+    }
+
+    class MockResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self):
+            return json.dumps(mock_wave).encode("utf-8")
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=120: MockResponse())
+
+    snap = PageSnapshot(
+        url=local_page_url,
+        dom=HTML_WITH_MISSING_ALT,
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=10.0,
+        status=CrawlStatus.SUCCESS,
+        final_url=local_page_url,
+    )
+    res = run_deterministic_scanners(snap, api_key="mock-key")
+    # axe succeeded
+    assert res["axe"]["status"] == "ok"
+    assert res["axe"]["raw"] is not None
+    # lighthouse failed without stopping the rest
+    assert res["lighthouse"]["status"] == "error"
+    assert "lighthouse not found in PATH" in res["lighthouse"]["error"]
+    # wave succeeded
+    assert res["wave"]["status"] == "ok"
+    assert res["wave"]["raw"] == mock_wave
+
+
+# 8e: a CRAWL_FAILED snapshot -> all "skipped"
 def test_crawl_failed_snapshot_skips_all_scanners():
     failed_snap = PageSnapshot(
         url="http://example.com/failed",
@@ -41,51 +248,17 @@ def test_crawl_failed_snapshot_skips_all_scanners():
         assert result[tool]["time"] == 0.0
 
 
-def test_tool_isolation_and_result_shape(monkeypatch):
-    monkeypatch.delenv("WAVE_API_KEY", raising=False)
-    snap = PageSnapshot(
-        url="http://example.com",
-        dom="<html><body><h1>Test</h1></body></html>",
-        screenshot_path="",
-        a11y_tree=[],
-        load_time_ms=10.0,
-        status=CrawlStatus.SUCCESS,
-        final_url="http://example.com",
-    )
-    res = run_deterministic_scanners(snap)
-    assert set(res.keys()) == {"axe", "lighthouse", "wave"}
-    for tool in ("axe", "lighthouse"):
-        assert res[tool]["status"] in ("ok", "error", "skipped")
-        assert "raw" in res[tool]
-        assert "error" in res[tool]
-        assert isinstance(res[tool]["time"], float)
-    assert res["wave"]["status"] == "skipped"
-    assert "raw" in res["wave"]
-    assert "mapped" in res["wave"]
+# 8f: importing the module makes no network call
+def test_importing_module_makes_no_network_calls():
+    import sys
+
+    if "app.scanners.deterministic" in sys.modules:
+        del sys.modules["app.scanners.deterministic"]
+    import app.scanners.deterministic  # noqa: F401
 
 
-def test_url_validation():
-    import pytest
-    from app.scanners.deterministic import _validate_url, run_lighthouse, run_wave
-
-    for bad_url in ("ftp://example.com", "about:blank", "javascript:void(0)", "--flag-injection", "http://"):
-        with pytest.raises(ValueError):
-            _validate_url(bad_url)
-
-        with pytest.raises(ValueError):
-            run_lighthouse(bad_url, "/tmp")
-
-        with pytest.raises(ValueError):
-            run_wave(bad_url, api_key="secret-key")
-
-
+# 8g: the API key never appears in any error message
 def test_wave_error_redacts_api_key(monkeypatch):
-    import io
-    import urllib.error
-    import urllib.request
-    import pytest
-    from app.scanners.deterministic import run_wave
-
     secret_key = "SUPER_SECRET_KEY_12345"
 
     def mock_urlopen(*args, **kwargs):
@@ -106,9 +279,19 @@ def test_wave_error_redacts_api_key(monkeypatch):
     assert "[REDACTED]" in str(exc_info.value)
 
 
-def test_importing_module_makes_no_network_calls():
-    import sys
-    if "app.scanners.deterministic" in sys.modules:
-        del sys.modules["app.scanners.deterministic"]
-    import app.scanners.deterministic  # noqa: F401
+def test_url_validation():
+    for bad_url in (
+        "ftp://example.com",
+        "about:blank",
+        "javascript:void(0)",
+        "--flag-injection",
+        "http://",
+    ):
+        with pytest.raises(ValueError):
+            _validate_url(bad_url)
 
+        with pytest.raises(ValueError):
+            run_lighthouse(bad_url, "/tmp")
+
+        with pytest.raises(ValueError):
+            run_wave(bad_url, api_key="secret-key")
