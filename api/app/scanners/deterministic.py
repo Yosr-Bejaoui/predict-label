@@ -26,7 +26,7 @@ MAPPING_PATH = REPO_ROOT / "data" / "mapping_table_1.csv"
 
 
 def load_env(filename=".env"):
-    for folder in (Path(__file__).resolve().parent, Path.cwd()):
+    for folder in (REPO_ROOT, Path.cwd()):
         env_file = folder / filename
         if not env_file.is_file():
             continue
@@ -40,9 +40,6 @@ def load_env(filename=".env"):
             os.environ.setdefault(key, value)
         return env_file
     return None
-
-
-load_env()
 
 
 def load_wave_mapping(path=MAPPING_PATH):
@@ -308,41 +305,3 @@ def run_deterministic_scanners(snapshot: PageSnapshot, api_key: str | None = Non
         "lighthouse": lh_res,
         "wave": wave_res,
     }
-
-
-if __name__ == "__main__":
-    TEST_URL = "https://www.w3.org/WAI/demos/bad/before/home.html"
-
-    snap = PageSnapshot(
-        url=TEST_URL,
-        dom="<html><body><h1>Test</h1></body></html>",
-        screenshot_path="",
-        a11y_tree=[],
-        load_time_ms=0.0,
-        status=CrawlStatus.SUCCESS,
-        final_url=TEST_URL,
-    )
-    print(f"Snapshot: {len(snap.dom)} chars from {snap.url}")
-
-    final = run_deterministic_scanners(snap)
-
-    Path("reports").mkdir(exist_ok=True)
-    Path("reports/scan_raw.json").write_text(
-        json.dumps({"url": snap.url, **final}, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-
-    axe = final["axe"]["results"]
-    lh = final["lighthouse"]["results"]
-    print(f"axe: {len(axe['violations'])} violations, {len(axe['passes'])} passes, "
-          f"{final['axe']['time']:.1f}s")
-    print(f"lighthouse: {round(lh['categories']['accessibility']['score'] * 100)}/100, "
-          f"{final['lighthouse']['time']:.1f}s")
-    wave = final["wave"]
-    if wave:
-        cats = wave["results"]["categories"]
-        mapped = wave["mapped"]
-        print(f"wave: {cats['error']['count']} errors, {cats['contrast']['count']} contrast errors, "
-              f"{cats['alert']['count']} alerts, {wave['time']:.1f}s")
-        print(f"wave -> WCAG: {len(mapped['by_wcag'])} criteria with findings, "
-              f"{len(mapped['unmapped'])} unmapped codes, failures by level {mapped['summary']}")

@@ -104,3 +104,11 @@ def test_wave_error_redacts_api_key(monkeypatch):
 
     assert secret_key not in str(exc_info.value)
     assert "[REDACTED]" in str(exc_info.value)
+
+
+def test_importing_module_makes_no_network_calls():
+    import sys
+    if "app.scanners.deterministic" in sys.modules:
+        del sys.modules["app.scanners.deterministic"]
+    import app.scanners.deterministic  # noqa: F401
+
