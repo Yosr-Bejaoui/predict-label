@@ -25,6 +25,7 @@ class PageSnapshot:
     load_time_ms: float
     status: CrawlStatus
     final_url: str
+    nav_structure: list
     error: str | None = None
 
 
@@ -66,7 +67,7 @@ def wait_for_rendering(page):
         page.wait_for_load_state("networkidle", timeout=5000)
     except PlaywrightTimeoutError:
         pass
-    page.wait_for_timeout(500)  # timeput lil timeout
+    page.wait_for_timeout(500)  # timeput for timeout
 
 
 DEFAULT_SCREENSHOTS_DIR = Path("output/screenshots")
@@ -98,6 +99,79 @@ def extract_internal_links(page, base_url):
             internal_links.append(link)
     return internal_links
 
+def extract_navigation(page):
+
+    navigation = page.evaluate("""
+        () => {
+
+            const navElements = Array.from(
+                document.querySelectorAll("nav, [role='navigation']")
+            );
+
+            const mainNavElements = navElements.filter(nav =>
+                !nav.parentElement?.closest("nav, [role='navigation']")
+            );
+
+            function normalizeText(text) {
+                return (text || "").replace(/\\s+/g, " ").trim();
+            }
+
+            function buildTree(element) {
+
+                const tag = element.tagName.toLowerCase();
+                if (["script", "style", "svg"].includes(tag)) {
+                    return null;
+                }
+                const text = normalizeText(element.innerText);
+                const imageAlt = Array.from(element.querySelectorAll("img"))
+                    .map(img => normalizeText(img.getAttribute("alt")))
+                    .filter(Boolean)
+                    .join(" ");
+
+                const label =
+                    element.getAttribute("aria-label") ||
+                    element.getAttribute("title") ||
+                    imageAlt ||
+                    null;
+
+                const isInteractive =
+                    tag === "a" ||
+                    tag === "button" ||
+                    element.getAttribute("role") === "link" ||
+                    element.getAttribute("role") === "button";
+
+                let href = null;
+
+                if (tag === "a" && element.getAttribute("href")) {
+                    const url = new URL(
+                        element.getAttribute("href"),
+                        document.baseURI
+                    );
+
+                    url.hash = "";
+                    href = url.href;
+                }
+
+                return {
+                    tag: tag,
+                    role: element.getAttribute("role"),
+                    ariaLabel: element.getAttribute("aria-label"),
+                    label: label,
+                    text: isInteractive
+                        ? (text || label || "")
+                        : "",
+                    href: href,
+                    ariaCurrent: element.getAttribute("aria-current"),
+                    ariaExpanded: element.getAttribute("aria-expanded"),
+                    children: Array.from(element.children)
+                        .map(child => buildTree(child))
+                        .filter(Boolean)
+                };
+            }
+            return mainNavElements.map(nav => buildTree(nav));
+        }
+    """)
+    return navigation
 
 def capture_page(page, url, index, screenshots_dir=None):
 
@@ -114,6 +188,7 @@ def capture_page(page, url, index, screenshots_dir=None):
                 load_time_ms=round((time.perf_counter() - start) * 1000, 2),
                 status=CrawlStatus.CRAWL_FAILED,
                 final_url=url,
+                nav_structure=[],
                 error=f"Malformed URL: {e}",
             )
         if parsed_url.scheme not in ("http", "https") or not parsed_url.hostname:
@@ -125,6 +200,7 @@ def capture_page(page, url, index, screenshots_dir=None):
                 load_time_ms=round((time.perf_counter() - start) * 1000, 2),
                 status=CrawlStatus.CRAWL_FAILED,
                 final_url=url,
+                nav_structure=[],
                 error="Only http and https schemes with valid hostnames are supported",
             )
 
@@ -138,12 +214,14 @@ def capture_page(page, url, index, screenshots_dir=None):
                 load_time_ms=round((time.perf_counter() - start) * 1000, 2),
                 status=CrawlStatus.CRAWL_FAILED,
                 final_url=page.url,
+                nav_structure=[],
                 error=f"HTTP {response.status}",
             )
 
         wait_for_rendering(page)
         response_time = (time.perf_counter() - start) * 1000
         dom = page.content()
+        nav_structure = extract_navigation(page)
         site_name = (parsed_url.hostname or "unknown").replace(".", "_")
         base_screenshots_dir = (
             Path(screenshots_dir) if screenshots_dir is not None else DEFAULT_SCREENSHOTS_DIR
@@ -169,6 +247,7 @@ def capture_page(page, url, index, screenshots_dir=None):
             load_time_ms=round(response_time, 2),
             status=CrawlStatus.SUCCESS,
             final_url=page.url,
+            nav_structure=nav_structure,
         )
 
     except PlaywrightError as e:
@@ -180,6 +259,7 @@ def capture_page(page, url, index, screenshots_dir=None):
             load_time_ms=round((time.perf_counter() - start) * 1000, 2),
             status=CrawlStatus.CRAWL_FAILED,
             final_url=page.url,
+            nav_structure=[],
             error=str(e),
         )
 
@@ -253,3 +333,88 @@ def crawl(
             if pw_context:
                 pw_context.stop()
     return snapshots
+
+def normalize_text(text):
+    return " ".join((text or "").split())
+
+def normalize_href(href):
+    return (href or "").rstrip("/")
+
+def flatten_nav_items(node, items=None):
+
+    if items is None:
+        items = []
+    if node["tag"] == "a":
+        items.append((normalize_text(node["text"]), normalize_href(node["href"])))
+    elif node["tag"] == "button":
+        items.append((normalize_text(node["text"]), ""))
+    for child in node["children"]:
+        flatten_nav_items(child, items)
+    return items
+
+def nav_signature(snapshot):
+
+    signature = {}
+    for i, nav in enumerate(snapshot.nav_structure):
+        name = nav["ariaLabel"] or f"nav_{i}"
+        if name in signature:
+            name = f"{name}_{i}"
+        signature[name] = flatten_nav_items(nav)
+    return signature
+
+
+def check_navigation_consistency(snapshots):
+
+    pages = [s for s in snapshots if s.status == CrawlStatus.SUCCESS]
+    skipped = [s.url for s in snapshots if s.status != CrawlStatus.SUCCESS]
+
+    if len(pages) < 2:
+        return {"verdict": "needs-review", "issues": [], "skipped": skipped,
+                "reason": "Moins de 2 pages chargées, comparaison impossible"}
+
+    reference = pages[0]
+    ref_sig = nav_signature(reference)
+    if not ref_sig:
+        return {"verdict": "needs-review", "issues": [], "skipped": skipped,
+                "reason": "Aucun menu de navigation trouvé sur la page d'accueil"}
+
+    issues = []
+    for page in pages[1:]:
+        sig = nav_signature(page)
+
+        for name, ref_items in ref_sig.items():
+            if name not in sig:
+                issues.append({"page": page.final_url, "nav": name,
+                               "type": "nav_missing", "severity": "fail"})
+                continue
+
+            items = sig[name]
+
+            missing = [x for x in ref_items if x not in items]
+            extra = [x for x in items if x not in ref_items]
+            if missing or extra:
+                issues.append({"page": page.final_url, "nav": name,
+                               "type": "links_differ", "severity": "needs-review",
+                               "missing": missing, "extra": extra})
+
+            common_ref = [x for x in ref_items if x in items]
+            common_page = [x for x in items if x in ref_items]
+            if common_ref != common_page:
+                issues.append({"page": page.final_url, "nav": name,
+                               "type": "order_differs", "severity": "fail",
+                               "expected": common_ref, "found": common_page})
+
+        for name in sig:
+            if name not in ref_sig:
+                issues.append({"page": page.final_url, "nav": name,
+                               "type": "nav_only_here", "severity": "needs-review"})
+
+    severities = {issue["severity"] for issue in issues}
+    if "fail" in severities:
+        verdict = "fail"
+    elif issues:
+        verdict = "needs-review"
+    else:
+        verdict = "pass"
+
+    return {"verdict": verdict, "issues": issues, "skipped": skipped}
