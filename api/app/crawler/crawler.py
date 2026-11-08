@@ -9,7 +9,7 @@ from urllib.parse import urldefrag, urlparse
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
-
+from dataclasses import dataclass, field
 
 class CrawlStatus(Enum):
     SUCCESS = "success"
@@ -25,7 +25,7 @@ class PageSnapshot:
     load_time_ms: float
     status: CrawlStatus
     final_url: str
-    nav_structure: list
+    nav_structure: list = field(default_factory=list)
     error: str | None = None
 
 
