@@ -1,12 +1,13 @@
+from types import SimpleNamespace
+
+from playwright.sync_api import sync_playwright
+
 from app.crawler.crawler import (
     CrawlStatus,
     check_navigation_consistency,
     extract_navigation,
     flatten_nav_items,
 )
-from types import SimpleNamespace
-
-from playwright.sync_api import sync_playwright
 
 HOME = [
     ("Home", "https://s.com"),

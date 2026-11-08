@@ -1,7 +1,7 @@
 # Web crawler implementation using Playwright (Phase 2).
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from urllib.parse import urldefrag, urlparse
@@ -9,7 +9,6 @@ from urllib.parse import urldefrag, urlparse
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
-from dataclasses import dataclass, field
 
 class CrawlStatus(Enum):
     SUCCESS = "success"
