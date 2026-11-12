@@ -172,3 +172,28 @@ def test_try_create_thread_safety():
     clean_tables(engine)
     created = [r for r in results if r is not None]
     assert len(created) == 3
+
+
+def test_persistence_across_store_restarts():
+    engine = get_test_db_engine()
+    clean_tables(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+
+    store1 = PostgresJobStore(session_factory=factory)
+    job_id = store1.create()
+    store1.update_status(job_id, "crawling")
+    report = _fake_report()
+    store1.set_report(job_id, report)
+
+    # New store instance on same database simulates restart
+    store2 = PostgresJobStore(session_factory=factory)
+    result = store2.get(job_id)
+
+    assert result is not None
+    assert result.status.status == "done"
+    assert result.report is not None
+    assert result.report.language == "en"
+    assert result.report.report_text == "All good."
+    assert result.report.normalized.url == "https://example.com"
+
+    clean_tables(engine)
