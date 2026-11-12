@@ -3,8 +3,11 @@
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
-from app.config import get_cors_origins, get_max_active_jobs
+from app.config import get_analyze_rate_limit, get_cors_origins, get_max_active_jobs
 from app.jobs import JobStore
 from app.pipeline import PipelineSteps, run_job
 from app.schemas import AnalyzeRequest, JobResult
@@ -30,11 +33,27 @@ def create_app(steps=None, store=None) -> FastAPI:
     application.state.steps = steps
     application.state.store = store
 
+    # Rate limiter — fresh per app so tests don't share counters.
+    limiter = Limiter(
+        key_func=get_remote_address,
+        headers_enabled=False,
+    )
+    application.state.limiter = limiter
+
+    application.add_exception_handler(
+        RateLimitExceeded,
+        lambda request, exc: JSONResponse(
+            status_code=429,
+            content={"detail": "Rate limit exceeded. Try again later."},
+        ),
+    )
+
     @application.get("/health")
     def health():
         return {"status": "ok"}
 
     @application.post("/analyze", status_code=202)
+    @limiter.limit(get_analyze_rate_limit())
     def analyze(
         body: AnalyzeRequest,
         background_tasks: BackgroundTasks,
