@@ -33,11 +33,23 @@ def verify_database_name(url: str) -> str:
     return db_name
 
 
+_cached_engine: Engine | None = None
+_db_checked: bool = False
+_db_unreachable_reason: str | None = None
+
+
 def get_test_db_engine() -> Engine:
     """Return an engine if PostgreSQL is reachable, otherwise skip the test."""
+    global _cached_engine, _db_checked, _db_unreachable_reason
+
+    if _db_checked:
+        if _db_unreachable_reason is not None:
+            pytest.skip(_db_unreachable_reason)
+        assert _cached_engine is not None
+        return _cached_engine
+
     raw_url = os.environ.get("DATABASE_URL")
     if not raw_url:
-        # Check if default works or skip
         raw_url = get_database_url()
 
     url = normalize_database_url(raw_url)
@@ -50,11 +62,14 @@ def get_test_db_engine() -> Engine:
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
+        _cached_engine = engine
+        _db_checked = True
+        return _cached_engine
     except Exception as exc:
         engine.dispose()
-        pytest.skip(f"PostgreSQL server not reachable ({exc})")
-
-    return engine
+        _db_checked = True
+        _db_unreachable_reason = f"PostgreSQL server not reachable ({exc})"
+        pytest.skip(_db_unreachable_reason)
 
 
 def clean_tables(engine: Engine) -> None:
