@@ -1,9 +1,14 @@
 """FastAPI application entrypoint."""
 
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from app.config import get_cors_origins
+from app.config import get_cors_origins, get_max_active_jobs
+from app.jobs import JobStore
+from app.pipeline import PipelineSteps, run_job
+from app.schemas import AnalyzeRequest, JobResult
+from app.security import validate_public_url
 
 
 def create_app(steps=None, store=None) -> FastAPI:
@@ -17,12 +22,56 @@ def create_app(steps=None, store=None) -> FastAPI:
         allow_credentials=False,
     )
 
+    if steps is None:
+        steps = PipelineSteps()
+    if store is None:
+        store = JobStore()
+
     application.state.steps = steps
     application.state.store = store
 
     @application.get("/health")
     def health():
         return {"status": "ok"}
+
+    @application.post("/analyze", status_code=202)
+    def analyze(
+        body: AnalyzeRequest,
+        background_tasks: BackgroundTasks,
+        request: Request,
+    ):
+        try:
+            validate_public_url(str(body.url))
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+        job_store: JobStore = request.app.state.store
+        pipeline_steps: PipelineSteps = request.app.state.steps
+
+        job_id = job_store.try_create(get_max_active_jobs())
+        if job_id is None:
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": (
+                        "Too many analyses are running. "
+                        "Try again in a few minutes."
+                    )
+                },
+            )
+
+        background_tasks.add_task(
+            run_job, job_id, str(body.url), body.language, job_store, pipeline_steps,
+        )
+        return {"job_id": job_id}
+
+    @application.get("/result/{job_id}", response_model=JobResult)
+    def get_result(job_id: str, request: Request):
+        job_store: JobStore = request.app.state.store
+        result = job_store.get(job_id)
+        if result is None:
+            return JSONResponse(status_code=404, content={"detail": "Job not found"})
+        return result
 
     return application
 
