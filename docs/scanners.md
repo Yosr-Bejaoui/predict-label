@@ -18,7 +18,7 @@ Phase 3 integrates three automated, deterministic accessibility engines to inspe
    - **Cost & Nature**: Commercial, paid per-request API. Consumes account credits upon each inspection.
    - **Output**: Raw JSON response containing categories (`error`, `contrast`, `alert`, `feature`, `structure`), item counts, and selectors/xpaths, along with mapped WCAG findings (`mapped`).
 
-WAVE quota: TODO (Yosr to fill after checking the current pricing)
+WAVE quota: a new account gets 100 free credits; a basic report costs 1 credit; our reporttype=4 costs 3 credits, so about 33 homepage scans on the free credits (sources: https://wave.webaim.org/api/ and https://wave.webaim.org/api/details, checked 2026-11-07).
 
 ---
 
