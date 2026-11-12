@@ -1,120 +1,120 @@
-from types import SimpleNamespace
+from app.crawler.crawler import CrawlStatus, PageSnapshot
+from app.scanners.nav_consistency import CHECK_ID, SOURCE, run_nav_consistency_test
 
-from playwright.sync_api import sync_playwright
 
-from app.crawler.crawler import (
-    CrawlStatus,
-    check_navigation_consistency,
-    extract_navigation,
-    flatten_nav_items,
-)
+def link(text, href):
+    return {"tag": "a", "role": None, "text": text, "href": href, "children": []}
 
-HOME = [
-    ("Home", "https://s.com"),
-    ("About", "https://s.com/about"),
-    ("Contact", "https://s.com/contact"),
+
+def nav(*links):
+    return [{"tag": "nav", "role": None, "text": "", "href": None, "children": list(links)}]
+
+
+def snap(url, nav_structure, status=CrawlStatus.SUCCESS):
+    return PageSnapshot(
+        url=url,
+        dom="<html></html>",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=1.0,
+        status=status,
+        final_url=url,
+        nav_structure=nav_structure,
+    )
+
+
+MENU = [
+    link("Home", "http://t/"),
+    link("About", "http://t/about"),
+    link("Contact", "http://t/contact"),
 ]
-
-def make_page(url, links, label="Main", status=CrawlStatus.SUCCESS):
-    if status == CrawlStatus.SUCCESS:
-        nav = {
-            "tag": "nav", "ariaLabel": label, "text": "", "href": None,
-            "children": [
-                {"tag": "a", "text": t, "href": h, "children": []}
-                for t, h in links
-            ],
-        }
-        nav_structure = [nav]
-    else:
-        nav_structure = []  # une page échouée n'a pas de menu
-    return SimpleNamespace(url=url, final_url=url, status=status,
-                           nav_structure=nav_structure)
 
 
 def test_same_menu_passes():
-    pages = [make_page("https://s.com", HOME),
-             make_page("https://s.com/about", HOME)]
-    assert check_navigation_consistency(pages)["verdict"] == "pass"
+    a = snap("http://t/a", nav(*MENU))
+    b = snap("http://t/b", nav(*MENU))
+    findings = run_nav_consistency_test([a, b])
+    assert len(findings) == 1
+    assert findings[0].status == "pass"
+    assert findings[0].source == SOURCE
+    assert findings[0].check_id == CHECK_ID
 
 
-def test_spaces_and_trailing_slash_are_ignored():
-    same_but_messy = [("Home", "https://s.com/"),
-                      ("About", "https://s.com/about/"),
-                      ("  Contact  ", "https://s.com/contact")]
-    pages = [make_page("https://s.com", HOME),
-             make_page("https://s.com/about", same_but_messy)]
-    assert check_navigation_consistency(pages)["verdict"] == "pass"
+def test_different_order_fails_with_pages_and_links():
+    a = snap("http://t/a", nav(*MENU))
+    b = snap("http://t/b", nav(MENU[2], MENU[0], MENU[1]))
+    f = run_nav_consistency_test([a, b])[0]
+    assert f.status == "fail"
+    assert "[http://t/b]" in f.evidence
+    assert "http://t/a" in f.evidence
+    assert "different order" in f.evidence
 
 
-def test_failed_page_is_ignored():
-    pages = [make_page("https://s.com", HOME),
-             make_page("https://s.com/about", HOME),
-             make_page("https://s.com/broken", [], status=CrawlStatus.CRAWL_FAILED)]
-    result = check_navigation_consistency(pages)
-    assert result["verdict"] == "pass"
-    assert result["skipped"] == ["https://s.com/broken"]
+def test_missing_link_fails():
+    a = snap("http://t/a", nav(*MENU))
+    b = snap("http://t/b", nav(MENU[0], MENU[1]))
+    f = run_nav_consistency_test([a, b])[0]
+    assert f.status == "fail"
+    assert '"Contact"' in f.evidence
 
-def test_different_order_fails():
-    swapped = [HOME[0], HOME[2], HOME[1]]
-    pages = [make_page("https://s.com", HOME),
-             make_page("https://s.com/about", swapped)]
-    result = check_navigation_consistency(pages)
-    assert result["verdict"] == "fail"
-    assert result["issues"][0]["type"] == "order_differs"
 
-def test_missing_nav_fails():
-    no_menu = make_page("https://s.com/about", HOME)
-    no_menu.nav_structure = []
-    pages = [make_page("https://s.com", HOME), no_menu]
-    result = check_navigation_consistency(pages)
-    assert result["verdict"] == "fail"
-    assert result["issues"][0]["type"] == "nav_missing"
+def test_renamed_link_fails():
+    a = snap("http://t/a", nav(*MENU))
+    b = snap("http://t/b", nav(MENU[0], link("Who we are", "http://t/about/"), MENU[2]))
+    f = run_nav_consistency_test([a, b])[0]
+    assert f.status == "fail"
+    assert '"About" -> "Who we are"' in f.evidence
 
-def test_missing_link_needs_review():
-    pages = [make_page("https://s.com", HOME),
-             make_page("https://s.com/about", HOME[:2])]
-    result = check_navigation_consistency(pages)
-    assert result["verdict"] == "needs-review"
-    assert result["issues"][0]["type"] == "links_differ"
-    assert result["issues"][0]["missing"] == [HOME[2]]
 
-def test_extra_nav_on_one_page_needs_review():
-    page = make_page("https://s.com/about", HOME)
-    page.nav_structure.append(
-        {"tag": "nav", "ariaLabel": "Breadcrumb", "text": "", "href": None,
-         "children": []}
-    )
-    pages = [make_page("https://s.com", HOME), page]
-    result = check_navigation_consistency(pages)
-    assert result["verdict"] == "needs-review"
-    assert result["issues"][0]["type"] == "nav_only_here"
+def test_single_page_not_applicable():
+    f = run_nav_consistency_test([snap("http://t/a", nav(*MENU))])[0]
+    assert f.status == "not-applicable"
 
-def test_single_page_needs_review():
-    result = check_navigation_consistency([make_page("https://s.com", HOME)])
-    assert result["verdict"] == "needs-review"
 
-def test_no_nav_on_homepage_needs_review():
-    home = make_page("https://s.com", HOME)
-    home.nav_structure = []
-    pages = [home, make_page("https://s.com/about", HOME)]
-    assert check_navigation_consistency(pages)["verdict"] == "needs-review"
+def test_no_nav_not_applicable():
+    findings = run_nav_consistency_test([snap("http://t/a", []), snap("http://t/b", [])])
+    assert findings[0].status == "not-applicable"
 
-def test_extract_navigation_with_real_browser():
-    html = """
-    <nav aria-label="Main">
-      <ul>
-        <li><a href="https://s.com/a#top">  A  </a></li>
-        <li><button>Menu</button></li>
-      </ul>
-    </nav>
-    """
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.set_content(html)
-        nav = extract_navigation(page)
-        browser.close()
 
-    assert len(nav) == 1
-    assert nav[0]["ariaLabel"] == "Main"
-    assert flatten_nav_items(nav[0]) == [("A", "https://s.com/a"), ("Menu", "")]
+def test_failed_snapshots_are_skipped():
+    a = snap("http://t/a", nav(*MENU))
+    bad = snap("http://t/bad", [], status=CrawlStatus.CRAWL_FAILED)
+    assert run_nav_consistency_test([a, bad])[0].status == "not-applicable"
+
+
+def test_empty_input_does_not_raise():
+    assert run_nav_consistency_test([])[0].status == "not-applicable"
+
+def test_sidebar_menu_is_compared_like_any_other():
+    sidebar = {**nav(*MENU)[0], "inAside": True}
+    swapped = {**nav(MENU[2], MENU[0], MENU[1])[0], "inAside": True}
+    f = run_nav_consistency_test([snap("http://t/a", [sidebar]), snap("http://t/b", [swapped])])[0]
+    assert f.status == "fail"
+    assert "different order" in f.evidence
+
+
+def test_unrelated_menus_need_review_not_fail():
+    other = nav(link("Blog", "http://t/blog"), link("Shop", "http://t/shop"))
+    f = run_nav_consistency_test([snap("http://t/a", nav(*MENU)), snap("http://t/b", other)])[0]
+    assert f.status == "needs-review"
+    assert "[http://t/b]" in f.evidence
+
+
+def test_breadcrumb_is_ignored():
+    crumbs = nav(link("Home", "http://t/"), link("Docs", "http://t/docs"))
+    crumbs[0]["ariaLabel"] = "Breadcrumb"
+    a = snap("http://t/a", nav(*MENU) + crumbs)
+    b = snap("http://t/b", nav(*MENU))
+    assert run_nav_consistency_test([a, b])[0].status == "pass"
+
+
+def test_unmatched_third_page_is_not_hidden_by_a_pass():
+    other = nav(link("Blog", "http://t/blog"), link("Shop", "http://t/shop"))
+    pages = [
+        snap("http://t/a", nav(*MENU)),
+        snap("http://t/b", nav(*MENU)),
+        snap("http://t/c", other),
+    ]
+    f = run_nav_consistency_test(pages)[0]
+    assert f.status == "needs-review"
+    assert "[http://t/c]" in f.evidence

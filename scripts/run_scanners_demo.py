@@ -8,8 +8,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "api"))
 
-from app.crawler.crawler import CrawlStatus, PageSnapshot  # noqa: E402
-from app.scanners.deterministic import load_env, run_deterministic_scanners  # noqa: E402
+from app.crawler.crawler import CrawlStatus, PageSnapshot
+from app.scanners.deterministic import load_env, run_deterministic_scanners
 
 
 def main():

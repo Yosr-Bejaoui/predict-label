@@ -10,6 +10,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
+
 class CrawlStatus(Enum):
     SUCCESS = "success"
     CRAWL_FAILED = "CrawlFailed"
@@ -332,88 +333,3 @@ def crawl(
             if pw_context:
                 pw_context.stop()
     return snapshots
-
-def normalize_text(text):
-    return " ".join((text or "").split())
-
-def normalize_href(href):
-    return (href or "").rstrip("/")
-
-def flatten_nav_items(node, items=None):
-
-    if items is None:
-        items = []
-    if node["tag"] == "a":
-        items.append((normalize_text(node["text"]), normalize_href(node["href"])))
-    elif node["tag"] == "button":
-        items.append((normalize_text(node["text"]), ""))
-    for child in node["children"]:
-        flatten_nav_items(child, items)
-    return items
-
-def nav_signature(snapshot):
-
-    signature = {}
-    for i, nav in enumerate(snapshot.nav_structure):
-        name = nav["ariaLabel"] or f"nav_{i}"
-        if name in signature:
-            name = f"{name}_{i}"
-        signature[name] = flatten_nav_items(nav)
-    return signature
-
-
-def check_navigation_consistency(snapshots):
-
-    pages = [s for s in snapshots if s.status == CrawlStatus.SUCCESS]
-    skipped = [s.url for s in snapshots if s.status != CrawlStatus.SUCCESS]
-
-    if len(pages) < 2:
-        return {"verdict": "needs-review", "issues": [], "skipped": skipped,
-                "reason": "Moins de 2 pages chargées, comparaison impossible"}
-
-    reference = pages[0]
-    ref_sig = nav_signature(reference)
-    if not ref_sig:
-        return {"verdict": "needs-review", "issues": [], "skipped": skipped,
-                "reason": "Aucun menu de navigation trouvé sur la page d'accueil"}
-
-    issues = []
-    for page in pages[1:]:
-        sig = nav_signature(page)
-
-        for name, ref_items in ref_sig.items():
-            if name not in sig:
-                issues.append({"page": page.final_url, "nav": name,
-                               "type": "nav_missing", "severity": "fail"})
-                continue
-
-            items = sig[name]
-
-            missing = [x for x in ref_items if x not in items]
-            extra = [x for x in items if x not in ref_items]
-            if missing or extra:
-                issues.append({"page": page.final_url, "nav": name,
-                               "type": "links_differ", "severity": "needs-review",
-                               "missing": missing, "extra": extra})
-
-            common_ref = [x for x in ref_items if x in items]
-            common_page = [x for x in items if x in ref_items]
-            if common_ref != common_page:
-                issues.append({"page": page.final_url, "nav": name,
-                               "type": "order_differs", "severity": "fail",
-                               "expected": common_ref, "found": common_page})
-
-        for name in sig:
-            if name not in ref_sig:
-                issues.append({"page": page.final_url, "nav": name,
-                               "type": "nav_only_here", "severity": "needs-review"})
-
-    severities = {issue["severity"] for issue in issues}
-    if "fail" in severities:
-        verdict = "fail"
-    elif issues:
-        verdict = "needs-review"
-    else:
-        verdict = "pass"
-
-    return {"verdict": verdict, "issues": issues, "skipped": skipped}
