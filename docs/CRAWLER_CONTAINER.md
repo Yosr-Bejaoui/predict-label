@@ -11,7 +11,7 @@ Run these commands from the repository root.
 ### a) Public crawl succeeds
 
 ```powershell
-docker compose run --rm crawler https://example.com
+docker compose run --rm crawler python -m app.crawler https://example.com
 ```
 
 Expected result: the command exits successfully and prints JSON with a
@@ -20,7 +20,7 @@ Expected result: the command exits successfully and prints JSON with a
 ### b) Link-local metadata address is refused
 
 ```powershell
-docker compose run --rm crawler http://169.254.169.254
+docker compose run --rm crawler python -m app.crawler http://169.254.169.254
 ```
 
 Expected result: the command exits non-zero and the JSON `errors` list reports
@@ -29,7 +29,7 @@ the refused crawl.
 ### c) Docker host gateway is refused
 
 ```powershell
-docker compose run --rm crawler http://host.docker.internal
+docker compose run --rm crawler python -m app.crawler http://host.docker.internal
 ```
 
 Expected result: the command exits non-zero and the JSON `errors` list reports
