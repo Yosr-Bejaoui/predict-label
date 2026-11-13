@@ -1,5 +1,7 @@
 # Web crawler implementation using Playwright (Phase 2).
 
+import ipaddress
+import socket
 import time
 from dataclasses import dataclass
 from enum import Enum
@@ -99,8 +101,29 @@ def extract_internal_links(page, base_url):
     return internal_links
 
 
-def capture_page(page, url, index, screenshots_dir=None):
+def _blocked_snapshot(url, start):
+    return PageSnapshot(
+        url=url,
+        dom="",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+        status=CrawlStatus.CRAWL_FAILED,
+        final_url=url,
+        error="blocked: private or internal address",
+    )
 
+
+def _chain_is_public(page, response):
+    urls = [page.url]
+    request = response.request if response is not None else None
+    while request is not None:
+        urls.append(request.url)
+        request = request.redirected_from
+    return all(is_public_url(u) for u in urls)
+
+
+def capture_page(page, url, index, screenshots_dir=None):
     start = time.perf_counter()
     try:
         try:
@@ -128,7 +151,20 @@ def capture_page(page, url, index, screenshots_dir=None):
                 error="Only http and https schemes with valid hostnames are supported",
             )
 
+        if not is_public_url(url):
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=url,
+                error="blocked: private or internal address",
+            )
         response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        if not _chain_is_public(page, response):
+            return _blocked_snapshot(url, start)
         if response is not None and response.status >= 400:
             return PageSnapshot(
                 url=url,
@@ -140,8 +176,9 @@ def capture_page(page, url, index, screenshots_dir=None):
                 final_url=page.url,
                 error=f"HTTP {response.status}",
             )
-
         wait_for_rendering(page)
+        if not is_public_url(page.url):
+            return _blocked_snapshot(url, start)
         response_time = (time.perf_counter() - start) * 1000
         dom = page.content()
         site_name = (parsed_url.hostname or "unknown").replace(".", "_")
@@ -226,6 +263,7 @@ def crawl(
 
     try:
         context = browser.new_context()
+        context.route("**/*", block_private_requests)
         page = context.new_page()
         homepage = capture_page(page, url, 0, screenshots_dir=screenshots_dir)
         snapshots.append(homepage)
@@ -239,9 +277,7 @@ def crawl(
         for link in links:
             if successful_count >= max_internal_links:
                 break
-            snapshot = capture_page(
-                page, link, len(snapshots), screenshots_dir=screenshots_dir
-            )
+            snapshot = capture_page(page, link, len(snapshots), screenshots_dir=screenshots_dir)
             snapshots.append(snapshot)
             if snapshot.status == CrawlStatus.SUCCESS:
                 successful_count += 1
@@ -253,3 +289,40 @@ def crawl(
             if pw_context:
                 pw_context.stop()
     return snapshots
+
+
+# partie de sécurité pour bloquer les adresses IP locales et privées
+
+
+def is_public_url(url):
+    """Return True only if the URL is http(s) and ALL its IP addresses are public."""
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not host:
+        return False  # blocks file://, ftp://, about:, etc.
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (OSError, UnicodeError):
+        return False  # cannot resolve: refuse
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped  # ::ffff:127.0.0.1 becomes 127.0.0.1
+        if not ip.is_global or ip.is_multicast:
+            return False
+    return True
+
+
+def block_private_requests(route):
+    """Check EVERY browser request (redirects, images, scripts, iframes)."""
+    url = route.request.url
+    if url.startswith(("data:", "blob:")) or is_public_url(url):
+        route.continue_()
+    else:
+        route.abort()
