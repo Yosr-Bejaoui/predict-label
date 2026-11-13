@@ -101,6 +101,28 @@ def extract_internal_links(page, base_url):
     return internal_links
 
 
+def _blocked_snapshot(url, start):
+    return PageSnapshot(
+        url=url,
+        dom="",
+        screenshot_path="",
+        a11y_tree=[],
+        load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+        status=CrawlStatus.CRAWL_FAILED,
+        final_url=url,
+        error="blocked: private or internal address",
+    )
+
+
+def _chain_is_public(page, response):
+    urls = [page.url]
+    request = response.request if response is not None else None
+    while request is not None:
+        urls.append(request.url)
+        request = request.redirected_from
+    return all(is_public_url(u) for u in urls)
+
+
 def capture_page(page, url, index, screenshots_dir=None):
     start = time.perf_counter()
     try:
@@ -141,6 +163,8 @@ def capture_page(page, url, index, screenshots_dir=None):
                 error="blocked: private or internal address",
             )
         response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        if not _chain_is_public(page, response):
+            return _blocked_snapshot(url, start)
         if response is not None and response.status >= 400:
             return PageSnapshot(
                 url=url,
@@ -153,6 +177,8 @@ def capture_page(page, url, index, screenshots_dir=None):
                 error=f"HTTP {response.status}",
             )
         wait_for_rendering(page)
+        if not is_public_url(page.url):
+            return _blocked_snapshot(url, start)
         response_time = (time.perf_counter() - start) * 1000
         dom = page.content()
         site_name = (parsed_url.hostname or "unknown").replace(".", "_")

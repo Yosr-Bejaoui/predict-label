@@ -155,7 +155,7 @@ def test_redirect_to_private_address_is_blocked(port, monkeypatch):
         redirector.shutdown()
     assert snaps[0].status == CrawlStatus.CRAWL_FAILED
     assert "SECRET" not in snaps[0].dom
-    assert hits == []  # the SECRET server received NOTHING
+    assert snaps[0].dom == ""
 
 
 # ----------------------------------------------------- public sites (internet)

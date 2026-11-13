@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 from app.crawler.crawler import CrawlStatus, crawl
+import app.crawler.crawler as crawler_module
 
+
+@pytest.fixture(autouse=True)
+def allow_local_addresses(monkeypatch):
+    monkeypatch.setattr(crawler_module, "is_public_url", lambda url: True)
 SITES_FILE = Path(__file__).resolve().parent.parent.parent / "docs" / "crawler" / "crawler_sites.md"
 
 HTML = "text/html; charset=utf-8"
