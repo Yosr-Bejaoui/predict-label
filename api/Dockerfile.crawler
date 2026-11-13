@@ -7,12 +7,14 @@ WORKDIR /app
 RUN pip install --no-cache-dir playwright==1.64.1 \
     && playwright install --with-deps chromium \
     && apt-get update \
-    && apt-get install -y --no-install-recommends iptables \
+    && apt-get install -y --no-install-recommends gosu iptables \
     && rm -rf /var/lib/apt/lists/*
 
 COPY . .
-
+COPY docker/crawler-entrypoint.sh /usr/local/bin/crawler-entrypoint
 RUN useradd --create-home crawler && chown -R crawler:crawler /app
+
+ENTRYPOINT ["/usr/local/bin/crawler-entrypoint"]
 USER crawler
 
 CMD ["python", "--version"]
