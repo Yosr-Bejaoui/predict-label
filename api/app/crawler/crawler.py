@@ -13,7 +13,6 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
 
-
 class CrawlStatus(Enum):
     SUCCESS = "success"
     CRAWL_FAILED = "CrawlFailed"
@@ -103,7 +102,6 @@ def extract_internal_links(page, base_url):
 
 
 def capture_page(page, url, index, screenshots_dir=None):
-
     start = time.perf_counter()
     try:
         try:
@@ -132,18 +130,17 @@ def capture_page(page, url, index, screenshots_dir=None):
             )
 
         if not is_public_url(url):
-                    return PageSnapshot(
-                        url=url,
-                        dom="",
-                        screenshot_path="",
-                        a11y_tree=[],
-                        load_time_ms=round((time.perf_counter() - start) * 1000, 2),
-                        status=CrawlStatus.CRAWL_FAILED,
-                        final_url=url,
-                        error="blocked: private or internal address",
-                    )
+            return PageSnapshot(
+                url=url,
+                dom="",
+                screenshot_path="",
+                a11y_tree=[],
+                load_time_ms=round((time.perf_counter() - start) * 1000, 2),
+                status=CrawlStatus.CRAWL_FAILED,
+                final_url=url,
+                error="blocked: private or internal address",
+            )
         response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
-        
         if response is not None and response.status >= 400:
             return PageSnapshot(
                 url=url,
@@ -254,9 +251,7 @@ def crawl(
         for link in links:
             if successful_count >= max_internal_links:
                 break
-            snapshot = capture_page(
-                page, link, len(snapshots), screenshots_dir=screenshots_dir
-            )
+            snapshot = capture_page(page, link, len(snapshots), screenshots_dir=screenshots_dir)
             snapshots.append(snapshot)
             if snapshot.status == CrawlStatus.SUCCESS:
                 successful_count += 1
@@ -268,7 +263,10 @@ def crawl(
             if pw_context:
                 pw_context.stop()
     return snapshots
-#partie de sécurité pour bloquer les adresses IP locales et privées
+
+
+# partie de sécurité pour bloquer les adresses IP locales et privées
+
 
 def is_public_url(url):
     """Return True only if the URL is http(s) and ALL its IP addresses are public."""
@@ -293,8 +291,8 @@ def is_public_url(url):
         if not ip.is_global or ip.is_multicast:
             return False
     return True
- 
- 
+
+
 def block_private_requests(route):
     """Check EVERY browser request (redirects, images, scripts, iframes)."""
     url = route.request.url
