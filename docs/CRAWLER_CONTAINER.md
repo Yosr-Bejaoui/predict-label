@@ -61,3 +61,13 @@ established connections, and Docker DNS, then rejects private, link-local,
 carrier-grade NAT, loopback, and unspecified IPv4 destinations plus private,
 link-local, and loopback IPv6 destinations. The network-level control remains
 in force for arbitrary processes run as the `crawler` user.
+
+## PR notes
+
+- App-level: URL parsing, HTTP failure handling, crawl limits, and JSON error
+  reporting in `app.crawler`.
+- Network-level: the root entrypoint's `iptables` and `ip6tables` rules, before
+  `gosu` starts the crawler process.
+- The `iptables` package is intentionally retained in the image because the
+  entrypoint uses both `iptables` and `ip6tables`; removing it would make the
+  fail-closed setup unusable.
