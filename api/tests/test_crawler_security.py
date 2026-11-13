@@ -10,7 +10,11 @@ from app.crawler.crawler import CrawlStatus, crawl
 
 hits = []  # paths received by the test server
 
+import app.crawler.crawler as crawler_module
 
+@pytest.fixture(autouse=True)
+def allow_local_addresses(monkeypatch):
+    monkeypatch.setattr(crawler_module, "is_public_url", lambda url: True)
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
