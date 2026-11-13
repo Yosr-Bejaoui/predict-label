@@ -20,7 +20,6 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile.crawler
-<<<<<<< HEAD
     image: predict-crawler
     cap_add:
       - NET_ADMIN
