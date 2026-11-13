@@ -33,7 +33,15 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
+  crawler:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.crawler
+    image: predict-crawler
+    cap_add:
+      - NET_ADMIN
+    shm_size: "1gb"
+    command: ["python", "-c", "print('Crawler prêt !')"]
   # worker:
   #   build:
   #     context: ./api
