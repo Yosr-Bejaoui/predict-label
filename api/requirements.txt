@@ -2,6 +2,7 @@ fastapi==0.136.3
 uvicorn[standard]==0.38.0
 slowapi==0.1.10
 pydantic>=2
+beautifulsoup4==4.14.2
 playwright
 pandas
 sqlalchemy==2.0.49
