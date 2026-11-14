@@ -67,3 +67,14 @@ def test_malformed_navigation_hrefs_are_skipped(page):
     assert "script" not in serialized
     assert "empty" not in serialized
     assert "Valid" in serialized
+
+
+def test_nested_navigation_containers_are_discovered_once(page):
+    snapshot_path = (FIXTURES / "nav_nested.html").resolve().as_uri()
+    page.goto(snapshot_path)
+    navigation = extract_navigation(page)
+
+    assert len(navigation) == 2
+    serialized = str(navigation)
+    assert serialized.count("/home") == 1
+    assert serialized.count("/help") == 1

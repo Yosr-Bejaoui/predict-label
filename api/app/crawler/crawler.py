@@ -110,15 +110,18 @@ def extract_navigation(page):
                 document.querySelectorAll("nav, [role='navigation']")
             );
 
-            const mainNavElements = navElements.filter(nav =>
-                !nav.parentElement?.closest("nav, [role='navigation']")
-            );
+            function isNavigationElement(element) {
+                return (
+                    element.tagName.toLowerCase() === "nav" ||
+                    element.getAttribute("role") === "navigation"
+                );
+            }
 
             function normalizeText(text) {
                 return (text || "").replace(/\\s+/g, " ").trim();
             }
 
-            function buildTree(element) {
+            function buildTree(element, rootNavigation) {
 
                 const tag = element.tagName.toLowerCase();
                 if (["script", "style", "svg"].includes(tag)) {
@@ -173,11 +176,16 @@ def extract_navigation(page):
                     ariaCurrent: element.getAttribute("aria-current"),
                     ariaExpanded: element.getAttribute("aria-expanded"),
                     children: Array.from(element.children)
-                        .map(child => buildTree(child))
+                        .map(child => {
+                            if (child !== rootNavigation && isNavigationElement(child)) {
+                                return null;
+                            }
+                            return buildTree(child, rootNavigation);
+                        })
                         .filter(Boolean)
                 };
             }
-            return mainNavElements.map(nav => buildTree(nav));
+            return navElements.map(nav => buildTree(nav, nav));
         }
     """)
     return navigation
