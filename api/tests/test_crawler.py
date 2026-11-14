@@ -42,6 +42,10 @@ setTimeout(() => {
 ARABIC_PAGE = '<html lang="ar" dir="rtl"><body><h1>مرحبا بالعالم</h1></body></html>'
 
 BAD_LINK_PAGE = '<html><body><a href="http://[bad">broken</a><a href="/a">ok</a></body></html>'
+MALFORMED_HREF_PAGE = (
+    '<html><body><a href="http://[">bad</a>'
+    '<a href="http://[::1">bad2</a><a href="/a">valid</a></body></html>'
+)
 
 PAGES = {
     "/": (200, INDEX, HTML, {}),
@@ -50,6 +54,7 @@ PAGES = {
     "/js": (200, JS_PAGE, HTML, {}),
     "/arabic": (200, ARABIC_PAGE, HTML, {}),
     "/bad-link": (200, BAD_LINK_PAGE, HTML, {}),
+    "/malformed-hrefs": (200, MALFORMED_HREF_PAGE, HTML, {}),
     "/status/403": (403, "<html><body>Forbidden</body></html>", HTML, {}),
     "/status/404": (404, "<html><body>Not found</body></html>", HTML, {}),
     "/file.pdf": (
@@ -197,6 +202,12 @@ def test_mailto_and_tel_do_not_crash(base_url):
 def test_badly_written_link_does_not_crash(base_url):
     snaps = crawl(base_url + "/bad-link")
     assert snaps[0].status == CrawlStatus.SUCCESS
+
+
+def test_malformed_hrefs_do_not_crash_and_valid_link_is_found(base_url):
+    snaps = crawl(base_url + "/malformed-hrefs", max_internal_links=1)
+    assert snaps[0].status == CrawlStatus.SUCCESS
+    assert any(snapshot.url == base_url + "/a" for snapshot in snaps)
 
 
 def test_pdf_links_are_skipped(base_url):
