@@ -97,14 +97,29 @@ The pipeline is composed of four callables in `PipelineSteps`:
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins |
 | `ANALYZE_RATE_LIMIT` | `5/minute` | slowapi rate limit string for `POST /analyze` |
 | `MAX_ACTIVE_JOBS` | `3` | Max concurrent non-terminal jobs |
+| `JOB_STORE` | `memory` | Job store backend (`memory` or `postgres`) |
+| `DATABASE_URL` | `postgresql://predictlabel:predictlabel@localhost:5432/predictlabel` | PostgreSQL connection URL |
 
 ---
 
 ## Running locally
 
+### Standalone (memory backend)
 ```bash
 cd api
 uvicorn app.main:app --reload
+```
+
+### With PostgreSQL & Docker Compose
+```bash
+docker compose up -d
+```
+
+### Database migrations
+To run migrations against the database configured in `DATABASE_URL`:
+```bash
+cd api
+alembic upgrade head
 ```
 
 The server starts at `http://127.0.0.1:8000`. Interactive docs at `/docs`.
@@ -113,7 +128,7 @@ The server starts at `http://127.0.0.1:8000`. Interactive docs at `/docs`.
 
 ## Known limits
 
-- **Jobs are in-memory** – lost on restart (Phase 8 adds a persistent store).
+- **Job persistence depends on backend** – when using `JOB_STORE=memory` (the default), jobs are lost on restart. With `JOB_STORE=postgres`, jobs and reports persist across server restarts.
 - **Redirects / DNS rebinding** – the crawler may follow redirects to internal hosts; re-checking final URLs is not yet implemented.
 - **Limits are per-process, per-client-IP** – behind a reverse proxy all clients may share one IP.
 - **Ports are not restricted** – any port on a public host is accepted.

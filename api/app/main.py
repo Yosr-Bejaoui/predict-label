@@ -7,7 +7,12 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from app.config import get_analyze_rate_limit, get_cors_origins, get_max_active_jobs
+from app.config import (
+    get_analyze_rate_limit,
+    get_cors_origins,
+    get_job_store_backend,
+    get_max_active_jobs,
+)
 from app.jobs import JobStore
 from app.pipeline import PipelineSteps, run_job
 from app.schemas import AnalyzeRequest, JobResult
@@ -28,7 +33,12 @@ def create_app(steps=None, store=None) -> FastAPI:
     if steps is None:
         steps = PipelineSteps()
     if store is None:
-        store = JobStore()
+        if get_job_store_backend() == "postgres":
+            from app.db.store import PostgresJobStore
+
+            store = PostgresJobStore()
+        else:
+            store = JobStore()
 
     application.state.steps = steps
     application.state.store = store
