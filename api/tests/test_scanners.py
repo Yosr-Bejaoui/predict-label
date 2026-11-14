@@ -290,7 +290,7 @@ def test_wave_error_redacts_api_key(monkeypatch):
             code=400,
             msg="Bad Request",
             hdrs={},
-            fp=io.BytesIO(f"Error for key {secret_key}".encode("utf-8")),
+            fp=io.BytesIO(f"Error for key {secret_key}".encode()),
         )
 
     monkeypatch.setattr(urllib.request, "urlopen", mock_urlopen)

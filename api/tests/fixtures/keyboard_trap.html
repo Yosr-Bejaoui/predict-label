@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Keyboard trap</title></head>
+<body>
+  <main>
+    <div role="dialog" aria-label="Cookies">
+      <input id="trap" type="text" aria-label="Email">
+    </div>
+    <script>
+      const t = document.getElementById("trap");
+      t.focus();
+      t.addEventListener("keydown", e => { if (e.key === "Tab") { e.preventDefault(); t.focus(); } });
+    </script>
+  </main>
+</body></html>
