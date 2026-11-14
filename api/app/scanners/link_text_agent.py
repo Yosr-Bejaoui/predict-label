@@ -88,6 +88,7 @@ class Texts:
     links_truncated: bool = False
     alts_truncated: bool = False
     pages_used: int = 0
+    page_url: str = ""
 
 
 def _clean(s: str | None) -> str:
@@ -115,7 +116,7 @@ def extract_texts(url: str, html: str) -> Texts:
         if (el.name != "input" or el.get("type") == "image")
         and (t := _clean(el.get("alt")))  # alt="" = decorative image, valid: ignored
     ]
-    return Texts(links=links, alts=alts, pages_used=1)
+    return Texts(links=links, alts=alts, pages_used=1, page_url=url)
 
 
 def _dedupe_and_cap(items: list[Item], max_items: int) -> tuple[list[Item], bool]:
@@ -126,7 +127,9 @@ def _dedupe_and_cap(items: list[Item], max_items: int) -> tuple[list[Item], bool
     return unique[:max_items], len(unique) > max_items
 
 
-def merge_pages(pages: list[Texts], max_items: int = MAX_ITEMS) -> Texts:
+def merge_pages(
+    pages: list[Texts], max_items: int = MAX_ITEMS, page_url: str = ""
+) -> Texts:
     links, cut_links = _dedupe_and_cap([i for p in pages for i in p.links], max_items)
     alts, cut_alts = _dedupe_and_cap([i for p in pages for i in p.alts], max_items)
     return Texts(
@@ -135,6 +138,7 @@ def merge_pages(pages: list[Texts], max_items: int = MAX_ITEMS) -> Texts:
         links_truncated=cut_links,
         alts_truncated=cut_alts,
         pages_used=sum(p.pages_used for p in pages),
+        page_url=page_url or (pages[0].page_url if pages else ""),
     )
 
 
@@ -145,8 +149,13 @@ def _is_usable(snapshot) -> bool:
 
 
 def extract_from_snapshots(snapshots: Iterable, max_items: int = MAX_ITEMS) -> Texts:
-    pages = [extract_texts(s.url, s.dom) for s in snapshots if _is_usable(s)]
-    return merge_pages(pages, max_items)
+    snapshot_list = list(snapshots)
+    pages = [extract_texts(s.url, s.dom) for s in snapshot_list if _is_usable(s)]
+    page_url = next(
+        (getattr(snapshot, "url", "") for snapshot in snapshot_list if getattr(snapshot, "url", "")),
+        "",
+    )
+    return merge_pages(pages, max_items, page_url=page_url)
 
 
 # =============================================================================
@@ -297,27 +306,40 @@ def _evidence(items: list[Judged]) -> str:
     )
 
 
-def _finding(criterion: str, kind: str, judged: list[Judged] | None) -> Finding:
+def _finding(
+    criterion: str,
+    kind: str,
+    judged: list[Judged] | None,
+    page_url: str,
+) -> Finding:
+    prefix = f"[{page_url or 'unknown'}] "
+
     def make(status: Status, evidence: str) -> Finding:
         return Finding(
             check_id=get_check_id(criterion), source=SOURCE, status=status, evidence=evidence
         )
 
     if judged is None:  # the LLM failed: we do not guess (no raw error in evidence)
-        return make("not-checked", "LLM unavailable or invalid answer: could not check")
+        return make(
+            "not-checked",
+            prefix + "LLM unavailable or invalid answer: could not check",
+        )
 
     items = [j for j in judged if j.kind == kind]
     if not items:
-        return make("not-applicable", "No link texts found" if kind == "link" else "No alt texts found")
+        return make(
+            "not-applicable",
+            prefix + ("No link texts found" if kind == "link" else "No alt texts found"),
+        )
 
     failed = [j for j in items if j.status == "fail"]
     unsure = [j for j in items if j.status == "unsure"]
 
     if failed:  # one failure is enough: fail beats everything else
-        return make("fail", f"{len(failed)}/{len(items)} failed.\n{_evidence(failed)}")
+        return make("fail", f"{_evidence(failed)}\n{len(failed)}/{len(items)} failed.")
     if unsure:
-        return make("needs-review", f"{len(unsure)}/{len(items)} unclear.\n{_evidence(unsure)}")
-    return make("pass", f"{len(items)} texts checked, all meaningful")
+        return make("needs-review", f"{_evidence(unsure)}\n{len(unsure)}/{len(items)} unclear.")
+    return make("pass", prefix + f"{len(items)} texts checked, all meaningful")
 
 
 # =============================================================================
@@ -338,13 +360,16 @@ def run_llm_text_check(snapshots: Iterable, llm: LLMCall = complete_json) -> lis
                 check_id=get_check_id(c),
                 source=SOURCE,
                 status="not-checked",
-                evidence="Crawl failed: no page could be read",
+                evidence=f"[{site.page_url or 'unknown'}] Crawl failed: no page could be read",
             )
             for c in (LINK_CRITERION, ALT_CRITERION)
         ]
 
     judged = judge_site(site.links, site.alts, llm)
-    findings = [_finding(LINK_CRITERION, "link", judged), _finding(ALT_CRITERION, "alt", judged)]
+    findings = [
+        _finding(LINK_CRITERION, "link", judged, site.page_url),
+        _finding(ALT_CRITERION, "alt", judged, site.page_url),
+    ]
 
     # tell the reader when the cap hid some texts
     cut = {LINK_CRITERION: site.links_truncated, ALT_CRITERION: site.alts_truncated}
