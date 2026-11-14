@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app import config
-from app.normalize.Adapters import adapt_wave, load_mapping
+from app.normalize.adapters import adapt_wave, load_mapping
 
 RAW_DIR = Path(__file__).parent / "fixtures" / "raw"
 WAVE_FIXTURES = sorted(RAW_DIR.glob("wave*.json"))  # adapt the pattern to the real file name
