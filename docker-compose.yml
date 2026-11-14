@@ -1,20 +1,28 @@
 services:
   api:
     build:
-      context: ./api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: api/Dockerfile
     container_name: predict-label-api
     ports:
       - "8000:8000"
     environment:
+      - JOB_STORE=postgres
       - DATABASE_URL=postgresql://predictlabel:predictlabel@db:5432/predictlabel
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - ./api:/app
-    # placeholder command until api/Dockerfile exists — Phase 7
-    command: ["echo", "api service placeholder — build in Phase 7"]
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+
+  crawler:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.crawler
+    image: predict-crawler
+    cap_add:
+      - NET_ADMIN
+    shm_size: "1gb"
+    command: ["python", "-m", "app.crawler"]
 
   db:
     image: postgres:16-alpine
@@ -33,7 +41,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
   # worker:
   #   build:
   #     context: ./api

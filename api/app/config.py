@@ -34,3 +34,16 @@ def get_max_active_jobs() -> int:
         logger.warning("MAX_ACTIVE_JOBS=%r is not a positive int, using default 3", raw)
         return 3
     return val
+
+
+def get_job_store_backend() -> str:
+    """Return the job store backend type ('memory' or 'postgres')."""
+    return os.environ.get("JOB_STORE", "memory").strip().lower()
+
+
+def get_database_url() -> str:
+    """Return the raw database URL from environment."""
+    return os.environ.get(
+        "DATABASE_URL",
+        "postgresql://predictlabel:predictlabel@localhost:5432/predictlabel",
+    )
