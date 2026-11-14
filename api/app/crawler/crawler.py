@@ -144,14 +144,21 @@ def extract_navigation(page):
 
                 let href = null;
 
-                if (tag === "a" && element.getAttribute("href")) {
-                    const url = new URL(
-                        element.getAttribute("href"),
-                        document.baseURI
-                    );
-
-                    url.hash = "";
-                    href = url.href;
+                const rawHref = element.getAttribute("href");
+                if (tag === "a" && rawHref !== null) {
+                    if (!rawHref.trim()) {
+                        return null;
+                    }
+                    try {
+                        const url = new URL(rawHref, document.baseURI);
+                        if (!["http:", "https:", "file:"].includes(url.protocol)) {
+                            return null;
+                        }
+                        url.hash = "";
+                        href = url.href;
+                    } catch {
+                        return null;
+                    }
                 }
 
                 return {

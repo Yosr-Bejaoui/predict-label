@@ -46,3 +46,24 @@ def test_different_menus_fail(page):
     assert "different order" in finding.evidence
     assert '"About" -> "Who we are"' in finding.evidence
     assert '"Services"' in finding.evidence
+
+
+def test_malformed_navigation_hrefs_are_skipped(page):
+    page.set_content(
+        """
+        <nav>
+          <a href="http://[bad">broken</a>
+          <a href="http://">invalid host</a>
+          <a href="javascript:void(0)">script</a>
+          <a href="">empty</a>
+          <a href="/valid">Valid</a>
+        </nav>
+        """
+    )
+    navigation = extract_navigation(page)
+    serialized = str(navigation)
+    assert "broken" not in serialized
+    assert "invalid host" not in serialized
+    assert "script" not in serialized
+    assert "empty" not in serialized
+    assert "Valid" in serialized
