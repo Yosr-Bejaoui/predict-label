@@ -46,3 +46,35 @@ def test_different_menus_fail(page):
     assert "different order" in finding.evidence
     assert '"About" -> "Who we are"' in finding.evidence
     assert '"Services"' in finding.evidence
+
+
+def test_malformed_navigation_hrefs_are_skipped(page):
+    page.set_content(
+        """
+        <nav>
+          <a href="http://[bad">broken</a>
+          <a href="http://">invalid host</a>
+          <a href="javascript:void(0)">script</a>
+          <a href="">empty</a>
+          <a href="/valid">Valid</a>
+        </nav>
+        """
+    )
+    navigation = extract_navigation(page)
+    serialized = str(navigation)
+    assert "broken" not in serialized
+    assert "invalid host" not in serialized
+    assert "script" not in serialized
+    assert "empty" not in serialized
+    assert "Valid" in serialized
+
+
+def test_nested_navigation_containers_are_discovered_once(page):
+    snapshot_path = (FIXTURES / "nav_nested.html").resolve().as_uri()
+    page.goto(snapshot_path)
+    navigation = extract_navigation(page)
+
+    assert len(navigation) == 2
+    serialized = str(navigation)
+    assert serialized.count("/home") == 1
+    assert serialized.count("/help") == 1

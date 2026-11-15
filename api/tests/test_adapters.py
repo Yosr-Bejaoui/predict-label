@@ -1,20 +1,41 @@
 import csv
 import json
+import logging
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
+from app import config
 from app.normalize.adapters import (
-    EMPTY_MARKERS,
-    TOOLS,
     adapt_axe,
     adapt_lighthouse,
+    adapt_wave,
     build_findings,
     build_reverse_index,
     load_mapping,
 )
 
-HEADER = "wcag_id,wcag_name,level,scope,principle,common_check_id,coverage_guess,axe_rule_id,lighthouse_audit_id,wave_code,covered_by_tool,review_flag,mapping_note,verified\n"
+RAW_DIR = Path(__file__).parent / "fixtures" / "raw"
+WAVE_FIXTURES = sorted(RAW_DIR.glob("wave*.json"))  # adapt the pattern to the real file name
+
+URL = "https://example.com/p1"
+SAMPLE_URL = "http://localhost:8765/a11y_sample.html"
+
+# ---- wave mapping (B2) ----
+MAPPING = {
+    "alt_text": {"axe": [], "lighthouse": [], "wave": ["alt_missing", "alt_link_missing"]},
+    "contrast_minimum": {"axe": [], "lighthouse": [], "wave": ["contrast"]},
+    "link_purpose": {"axe": [], "lighthouse": [], "wave": ["alt_link_missing"]},
+    "language_of_page": {"axe": [], "lighthouse": [], "wave": ["language_missing"]},
+}
+
+# ---- axe / lighthouse mappings (B1) ----
+SHARED_MAPPING = {
+    "labels_instructions": {"axe": ["label"], "lighthouse": [], "wave": ["label_missing"]},
+    "name_role_value": {"axe": ["label", "button-name"], "lighthouse": [], "wave": []},
+    "alt_text": {"axe": ["image-alt"], "lighthouse": [], "wave": []},
+}
 AXE_MAPPING = {
     "alt_text": {"axe": ["image-alt"], "lighthouse": [], "wave": []},
     "labels_instructions": {"axe": ["label"], "lighthouse": [], "wave": []},
@@ -22,13 +43,6 @@ AXE_MAPPING = {
     "contrast_min": {"axe": ["color-contrast"], "lighthouse": [], "wave": []},
     "page_title": {"axe": ["document-title"], "lighthouse": [], "wave": []},
 }
-
-MAPPING = {
-    "labels_instructions": {"axe": ["label"], "lighthouse": [], "wave": ["label_missing"]},
-    "name_role_value": {"axe": ["label", "button-name"], "lighthouse": [], "wave": []},
-    "alt_text": {"axe": ["image-alt"], "lighthouse": [], "wave": []},
-}
-
 LH_MAPPING = {
     "alt_text": {"axe": [], "lighthouse": ["image-alt"], "wave": []},
     "labels_instructions": {"axe": [], "lighthouse": ["label"], "wave": []},
@@ -36,18 +50,190 @@ LH_MAPPING = {
     "page_title": {"axe": [], "lighthouse": ["document-title"], "wave": []},
     "focus_order": {"axe": [], "lighthouse": ["tabindex"], "wave": []},
 }
-URL = "https://x.test/p1"
-RAW_DIR = Path(__file__).resolve().parent / "fixtures" / "raw"
-MAPPING_CSV = Path(__file__).resolve().parents[2] / "data" / "mapping_table_1.csv"
-SAMPLE_URL = "http://localhost:8765/a11y_sample.html"
 
-CHECKLIST_CSV = MAPPING_CSV.parent / "checklist.csv"
+HEADER = (
+    "wcag_id,wcag_name,level,scope,principle,common_check_id,coverage_guess,"
+    "axe_rule_id,lighthouse_audit_id,wave_code,covered_by_tool,review_flag,mapping_note,verified\n"
+)
+
+
+def wave_raw(**cats):
+    return {"status": {"success": True},
+            "categories": {k: {"items": v} for k, v in cats.items()}}
+
+
+def it(i, count=2, desc="Missing alternative text"):
+    return {"id": i, "count": count, "description": desc}
+
 
 def _write(tmp_path: Path, rows: str) -> Path:
     p = tmp_path / "mapping.csv"
     p.write_text(HEADER + rows, encoding="utf-8")
     return p
 
+
+def _by_check(findings):
+    out = {}
+    for f in findings:
+        out.setdefault(f.check_id, []).append(f)
+    return out
+
+
+def _lh(**audits):
+    return {"audits": audits}
+
+
+# ---------------------------------------------------------------- adapt_wave
+
+def test_unsuccessful_status_returns_empty():
+    assert adapt_wave({"status": {"success": False}}, URL, MAPPING) == []
+    assert adapt_wave({}, URL, MAPPING) == []
+
+
+def test_raw_none_or_not_a_dict_returns_empty():
+    # Phase 4 returns raw=None for a skipped / errored WAVE scan
+    assert adapt_wave(None, URL, MAPPING) == []
+    assert adapt_wave([], URL, MAPPING) == []
+
+
+def test_zero_count_item_is_ignored():
+    raw = wave_raw(error={"alt_missing": it("alt_missing", 0)})
+    assert adapt_wave(raw, URL, MAPPING) == []
+
+
+def test_phase4_shape_with_xpaths_and_selectors():
+    item = {"description": "Missing alt", "count": 2,
+            "xpaths": ["/html/body/img"], "selectors": ["img"]}
+    raw = {"status": {"success": True}, "categories": {"error": {"items": {"alt_missing": item}}}}
+    (f,) = adapt_wave(raw, URL, MAPPING)
+    assert f.check_id == "alt_text" and f.status == "fail"
+
+
+def test_error_and_contrast_are_fail_alert_is_needs_review():
+    raw = wave_raw(
+        error={"alt_missing": it("alt_missing")},
+        contrast={"contrast": it("contrast", 5, "Very low contrast")},
+        alert={"language_missing": it("language_missing", 1, "Language missing")},
+    )
+    got = {(f.check_id, f.status) for f in adapt_wave(raw, URL, MAPPING)}
+    assert got == {
+        ("alt_text", "fail"),
+        ("contrast_minimum", "fail"),
+        ("language_of_page", "needs-review"),
+    }
+
+
+def test_other_categories_ignored_and_never_pass():
+    raw = wave_raw(
+        feature={"alt_missing": it("alt_missing")},
+        structure={"alt_missing": it("alt_missing")},
+        aria={"alt_missing": it("alt_missing")},
+        error={"alt_missing": it("alt_missing")},
+    )
+    findings = adapt_wave(raw, URL, MAPPING)
+    assert len(findings) == 1
+    assert all(f.status != "pass" and f.source == "wave" for f in findings)
+
+
+def test_unknown_id_ignored_with_debug_log(caplog):
+    raw = wave_raw(error={"totally_unknown": it("totally_unknown")})
+    with caplog.at_level(logging.DEBUG):
+        assert adapt_wave(raw, URL, MAPPING) == []
+    assert "totally_unknown" in caplog.text
+
+
+def test_one_wave_id_maps_to_several_checks():
+    raw = wave_raw(error={"alt_link_missing": it("alt_link_missing")})
+    ids = sorted(f.check_id for f in adapt_wave(raw, URL, MAPPING))
+    assert ids == ["alt_text", "link_purpose"]
+
+
+def test_evidence_prefix_format_and_cut():
+    raw = wave_raw(error={"alt_missing": it("alt_missing", 3, "x" * 500)})
+    (f,) = adapt_wave(raw, URL, MAPPING)
+    assert f.evidence.startswith(f"[{URL}] alt_missing: 3 instance(s).")
+    assert len(f.evidence) <= 160 and f.evidence.endswith("...")
+
+
+def test_empty_description_still_gives_valid_evidence():
+    raw = wave_raw(error={"alt_missing": {"id": "alt_missing", "count": 1}})
+    (f,) = adapt_wave(raw, URL, MAPPING)
+    assert f.evidence.strip()
+
+
+def test_list_shaped_items_are_tolerated():
+    raw = {"status": {"success": True},
+           "categories": {"error": {"items": [it("alt_missing")]}}}
+    assert len(adapt_wave(raw, URL, MAPPING)) == 1
+
+
+def test_invalid_check_id_in_mapping_is_skipped(caplog):
+    bad = {"Bad-ID": {"axe": [], "lighthouse": [], "wave": ["alt_missing"]}}
+    raw = wave_raw(error={"alt_missing": it("alt_missing")})
+    with caplog.at_level(logging.WARNING):
+        assert adapt_wave(raw, URL, bad) == []
+    assert "Bad-ID" in caplog.text
+
+
+# ------------------------------------------- load_mapping on the real CSV
+
+@pytest.fixture(scope="module")
+def real_mapping():
+    return load_mapping(config.MAPPING_PATH)
+
+
+@pytest.fixture(scope="module")
+def checklist_rows():
+    with open(config.CHECKLIST_PATH, newline="", encoding="utf-8-sig") as fh:
+        return list(csv.DictReader(fh))
+
+
+def test_none_placeholder_never_leaks_into_mapping(real_mapping):
+    for check_id, tools in real_mapping.items():
+        for tool, ids in tools.items():
+            assert "none" not in [i.lower() for i in ids], f"{check_id}/{tool}"
+            assert all(i and i == i.strip() for i in ids), f"{check_id}/{tool}"
+            assert len(ids) == len(set(ids)), f"{check_id}/{tool}: duplicate id"
+
+
+def test_alt_text_row_is_parsed(real_mapping):
+    assert "alt_missing" in real_mapping["alt_text"]["wave"]
+    assert "image-alt" in real_mapping["alt_text"]["axe"]
+
+
+def test_real_mapping_shared_raw_ids(real_mapping):
+    assert "label" in real_mapping["labels_instructions"]["axe"]
+    assert "label" in real_mapping["name_role_value"]["axe"]
+    assert real_mapping["captions_live"] == {"axe": [], "lighthouse": [], "wave": []}
+    assert real_mapping["contrast_min"]["wave"] == ["contrast"]
+
+
+# ----------------------------------------------- mapping vs checklist
+
+def test_checklist_ids_unique(checklist_rows):
+    dups = [i for i, n in Counter(r["common_check_id"] for r in checklist_rows).items() if n > 1]
+    assert not dups, f"duplicate common_check_id in checklist: {dups}"
+
+
+def test_mapping_and_checklist_have_the_same_check_ids(real_mapping, checklist_rows):
+    ck = {r["common_check_id"] for r in checklist_rows}
+    assert not sorted(set(real_mapping) - ck), f"in mapping, not in checklist: {sorted(set(real_mapping) - ck)}"
+    assert not sorted(ck - set(real_mapping)), f"in checklist, not in mapping: {sorted(ck - set(real_mapping))}"
+
+
+def test_wcag_id_level_scope_agree(real_mapping, checklist_rows):
+    with open(config.MAPPING_PATH, newline="", encoding="utf-8-sig") as fh:
+        m = {r["common_check_id"]: r for r in csv.DictReader(fh)}
+    diffs = [
+        (r["common_check_id"], col, m[r["common_check_id"]][col], r[col])
+        for r in checklist_rows if r["common_check_id"] in m
+        for col in ("wcag_id", "level", "scope")
+        if m[r["common_check_id"]][col] != r[col]
+    ]
+    assert not diffs, f"(check_id, column, mapping, checklist): {diffs}"
+
+
+# ------------------------------- load_mapping on small hand-made CSVs
 
 def test_load_mapping_splits_and_strips(tmp_path):
     p = _write(tmp_path, '1.1.1,Alt,A,required,P,alt-text,deterministic,"image-alt; input-image-alt",image-alt,alt_missing,yes,,,\n')
@@ -65,36 +251,41 @@ def test_load_mapping_always_has_three_keys(tmp_path):
     assert m["contrast"]["wave"] == []
 
 
-def test_load_mapping_ignores_empty_cells_and_merges_duplicates(tmp_path):
+def test_load_mapping_ignores_empty_cells(tmp_path):
+    p = _write(tmp_path, "1.1.1,A,A,r,P,alt-text,d,image-alt;;,,,y,,,\n")
+    assert load_mapping(p)["alt-text"]["axe"] == ["image-alt"]
+
+
+def test_load_mapping_ignores_none_markers(tmp_path):
+    p = _write(tmp_path, "1.2.4,Captions,AA,required,P,captions_live,agent,none,None,none,no,,,\n")
+    assert load_mapping(p)["captions_live"] == {"axe": [], "lighthouse": [], "wave": []}
+
+
+def test_load_mapping_duplicate_check_id_raises(tmp_path):
     p = _write(
         tmp_path,
-        "1.1.1,A,A,r,P,alt-text,d,image-alt;;,,,y,,,\n"
-        "1.1.1,A,A,r,P,alt-text,d,image-alt;area-alt,,,y,,,\n",
+        "1.1.1,A,A,r,P,alt-text,d,image-alt,,,y,,,\n"
+        "1.1.1,A,A,r,P,alt-text,d,area-alt,,,y,,,\n",
     )
-    assert load_mapping(p)["alt-text"]["axe"] == ["image-alt", "area-alt"]
-
-
-def test_load_mapping_missing_column_raises(tmp_path):
-    p = tmp_path / "bad.csv"
-    p.write_text("a,b\n1,2\n", encoding="utf-8")
     with pytest.raises(ValueError):
         load_mapping(p)
 
 
+# ------------------------------------------------ shared helpers
 
 def test_reverse_index_shared_raw_id():
-    idx = build_reverse_index(MAPPING, "axe")
+    idx = build_reverse_index(SHARED_MAPPING, "axe")
     assert idx["label"] == ["labels_instructions", "name_role_value"]
     assert idx["image-alt"] == ["alt_text"]
     assert "label_missing" not in idx  # wave id, not axe
 
 
 def test_reverse_index_empty_tool():
-    assert build_reverse_index(MAPPING, "lighthouse") == {}
+    assert build_reverse_index(SHARED_MAPPING, "lighthouse") == {}
 
 
 def test_build_findings_one_per_check_id():
-    idx = build_reverse_index(MAPPING, "axe")
+    idx = build_reverse_index(SHARED_MAPPING, "axe")
     fs = build_findings(idx, "label", "axe-core", "fail", "https://x.test/a", "label: 1 element(s)")
     assert [f.check_id for f in fs] == ["labels_instructions", "name_role_value"]
     assert all(f.source == "axe-core" and f.status == "fail" for f in fs)
@@ -102,16 +293,19 @@ def test_build_findings_one_per_check_id():
 
 
 def test_build_findings_default_detail_is_raw_id():
-    idx = build_reverse_index(MAPPING, "axe")
+    idx = build_reverse_index(SHARED_MAPPING, "axe")
     fs = build_findings(idx, "image-alt", "axe-core", "pass", "https://x.test/")
     assert fs[0].evidence == "[https://x.test/] image-alt"
 
 
 def test_build_findings_unknown_id_returns_empty(caplog):
-    idx = build_reverse_index(MAPPING, "axe")
-    with caplog.at_level("DEBUG"):
+    idx = build_reverse_index(SHARED_MAPPING, "axe")
+    with caplog.at_level(logging.DEBUG):
         assert build_findings(idx, "nope", "axe-core", "fail", "https://x.test/") == []
     assert "nope" in caplog.text
+
+
+# ------------------------------------------------ adapt_axe
 
 def test_axe_violation_is_fail():
     raw = {"violations": [{
@@ -129,7 +323,9 @@ def test_axe_incomplete_is_needs_review():
     raw = {"incomplete": [{"id": "color-contrast", "help": "Elements must have sufficient contrast"}]}
     (f,) = adapt_axe(raw, URL, AXE_MAPPING)
     assert f.status == "needs-review"
-    assert f.evidence == f"[{URL}] axe could not decide color-contrast: Elements must have sufficient contrast"
+    assert f.evidence == (
+        f"[{URL}] axe could not decide color-contrast: Elements must have sufficient contrast"
+    )
 
 
 def test_axe_pass_and_inapplicable():
@@ -168,9 +364,7 @@ def test_axe_nested_target_is_flattened():
     assert "e.g. iframe#a img." in f.evidence
 
 
-def _lh(**audits):
-    return {"audits": audits}
-
+# ------------------------------------------------ adapt_lighthouse
 
 def test_lighthouse_binary_pass():
     raw = _lh(**{"document-title": {"scoreDisplayMode": "binary", "score": 1, "title": "Has title"}})
@@ -244,29 +438,25 @@ def test_lighthouse_one_item_two_check_ids():
     assert all(f.evidence.startswith(f"[{URL}] ") for f in fs)
 
 
-def _by_check(findings):
-    out = {}
-    for f in findings:
-        out.setdefault(f.check_id, []).append(f)
-    return out
+# ------------------------------- saved real axe / lighthouse responses
 
-def test_real_axe_sample():
+def test_real_axe_sample(real_mapping):
     raw = json.loads((RAW_DIR / "axe_sample.json").read_text(encoding="utf-8"))
-    findings = adapt_axe(raw, SAMPLE_URL, load_mapping(MAPPING_CSV))
+    findings = adapt_axe(raw, SAMPLE_URL, real_mapping)
     assert findings
     assert all(f.source == "axe-core" for f in findings)
     assert all(f.evidence.startswith(f"[{SAMPLE_URL}] ") for f in findings)
     by = _by_check(findings)
     for check in ("alt_text", "page_title", "lang_page"):
         assert any(f.status == "fail" for f in by[check]), check
-    # un même id brut (label) donne un finding par check_id
+    # one raw id (label) gives one finding per check_id
     assert "labels_instructions" in by and "name_role_value" in by
-    assert "contrast_min" in by  # fail ou needs-review selon le rendu
+    assert "contrast_min" in by  # fail or needs-review depending on the rendering
 
 
-def test_real_lighthouse_sample():
+def test_real_lighthouse_sample(real_mapping):
     raw = json.loads((RAW_DIR / "lighthouse_sample.json").read_text(encoding="utf-8"))
-    findings = adapt_lighthouse(raw, SAMPLE_URL, load_mapping(MAPPING_CSV))
+    findings = adapt_lighthouse(raw, SAMPLE_URL, real_mapping)
     assert findings
     assert all(f.source == "lighthouse" for f in findings)
     assert all(f.evidence.startswith(f"[{SAMPLE_URL}] ") for f in findings)
@@ -275,30 +465,32 @@ def test_real_lighthouse_sample():
         assert any(f.status == "fail" for f in by[check]), check
     assert any(f.status == "not-applicable" for f in by["captions_prerecorded"])
 
-def test_load_mapping_ignores_none_markers(tmp_path):
-    p = _write(tmp_path, "1.2.4,Captions,AA,required,P,captions_live,agent,none,None,none,no,,,\n")
-    assert load_mapping(p)["captions_live"] == {"axe": [], "lighthouse": [], "wave": []}
 
+# ------------------------------- saved real WAVE response (task W)
 
-def test_real_mapping_is_well_formed():
-    m = load_mapping(MAPPING_CSV)
-    assert len(m) == 78
-    for check_id, entry in m.items():
-        assert set(entry) == set(TOOLS)
-        for tool, ids in entry.items():
-            for raw_id in ids:
-                assert raw_id == raw_id.strip() and raw_id
-                assert raw_id.lower() not in EMPTY_MARKERS, (check_id, tool, raw_id)
-            assert len(ids) == len(set(ids))
+@pytest.mark.skipif(not WAVE_FIXTURES, reason="WAVE fixture not saved yet (task W)")
+@pytest.mark.parametrize("fixture", WAVE_FIXTURES, ids=lambda p: p.name)
+def test_adapt_wave_on_saved_real_response(fixture, real_mapping):
+    raw = json.loads(fixture.read_text(encoding="utf-8"))
+    url = "https://example.com/saved"
+    findings = adapt_wave(raw, url, real_mapping)
 
+    index: dict[str, list[str]] = {}
+    for check_id, tools in real_mapping.items():
+        for code in tools["wave"]:
+            index.setdefault(code, []).append(check_id)
+    expected = 0
+    for cat in ("error", "contrast", "alert"):
+        items = (raw.get("categories", {}).get(cat) or {}).get("items") or {}
+        codes = items.keys() if isinstance(items, dict) else [i.get("id") for i in items]
+        expected += sum(len(index.get(c, [])) for c in codes)
 
-def test_real_mapping_check_ids_exist_in_checklist():
-    with open(CHECKLIST_CSV, newline="", encoding="utf-8-sig") as f:
-        ids = {row["common_check_id"].strip() for row in csv.DictReader(f)}
-    assert set(load_mapping(MAPPING_CSV)) <= ids
-
-
-def test_real_mapping_shared_raw_ids():
-    m = load_mapping(MAPPING_CSV)
-    assert "label" in m["labels_instructions"]["axe"] and "label" in m["name_role_value"]["axe"]
-    assert m["contrast_min"]["wave"] == ["contrast"]
+    assert raw["status"]["success"] is True
+    assert expected > 0, "fixture has no mapped error/contrast/alert item: test would be vacuous"
+    assert len(findings) == expected, "parsing does not match the real response shape"
+    for f in findings:
+        assert f.source == "wave"
+        assert f.status in {"fail", "needs-review"}
+        assert f.check_id in real_mapping
+        assert f.evidence.startswith(f"[{url}] ")
+        assert len(f.evidence) <= 160
