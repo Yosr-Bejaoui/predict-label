@@ -1,0 +1,22 @@
+{
+  "form": {
+    "urlLabel": "Website address",
+    "urlInvalid": "Enter a full address that starts with http:// or https://",
+    "languageLabel": "Report language",
+    "submit": "Analyze",
+    "sending": "Sending…"
+  },
+  "status": {
+    "queued": "Waiting in line",
+    "crawling": "Visiting your pages",
+    "scanning": "Checking accessibility",
+    "generating_report": "Writing the report",
+    "done": "Done",
+    "failed": "Failed"
+  },
+  "progress": {
+    "tryAgain": "Try again",
+    "timeout": "This is taking too long. Please try again.",
+    "done": "Report ready"
+  }
+}
