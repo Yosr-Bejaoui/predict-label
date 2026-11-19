@@ -144,10 +144,14 @@ def test_real_data_adapters_normalize_in_checklist_order():
     assert ids == [row["common_check_id"] for row in checklist]
     restored = type(report).model_validate_json(report.model_dump_json())
     assert restored == report
-    assert set(report.summary()) == {
-        "pass",
-        "fail",
-        "needs-review",
-        "not-applicable",
-        "not-checked",
+    expected_summary = {
+        "pass": 0,
+        "fail": 0,
+        "needs-review": 0,
+        "not-applicable": 0,
+        "not-checked": 0,
     }
+    for check in report.checks:
+        if check.scope == "required":
+            expected_summary[check.status] += 1
+    assert report.summary() == expected_summary
