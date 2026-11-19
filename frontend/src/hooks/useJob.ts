@@ -4,7 +4,9 @@ import { getResult } from '../api/client'
 
 type Options = { intervalMs?: number; timeoutMs?: number }
 
-export function useJob(jobId: string, { intervalMs = 2000, timeoutMs = 5 * 60 * 1000 }: Options = {}) {
+export const DEFAULT_JOB_TIMEOUT_MS = 15 * 60 * 1000
+
+export function useJob(jobId: string, { intervalMs = 2000, timeoutMs = DEFAULT_JOB_TIMEOUT_MS }: Options = {}) {
   const [timedOutFor, setTimedOutFor] = useState<string | null>(null)
   const timedOut = timedOutFor === jobId
 

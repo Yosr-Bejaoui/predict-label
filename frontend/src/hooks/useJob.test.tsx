@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { useJob } from './useJob'
+import { DEFAULT_JOB_TIMEOUT_MS, useJob } from './useJob'
 import { getCalls, setScenario } from '../mocks/handlers'
 import { makeClient } from '../test/utils'
 
@@ -9,6 +9,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={makeClient()}>{children}</QueryClientProvider>
 )
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+it('uses a 15-minute default timeout', () => {
+  expect(DEFAULT_JOB_TIMEOUT_MS).toBe(15 * 60 * 1000)
+})
 
 it('stops polling at done', async () => {
   setScenario('progress') // 5 réponses, la 5e est done
