@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# Predict-Label Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Predict-Label is a React interface where users paste a website URL and view
+the generated accessibility report.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 22
+- Backend running at `http://localhost:8000`
 
-## React Compiler
+## Run locally
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Vite proxies `/api` to `http://localhost:8000`, removing `/api` before
+forwarding. `.env.example` sets `VITE_API_URL=/api`; set it to a full API origin
+if proxying is not used.
+
+## Mock mode
+
+Development only: add `?mock=<scenario>` using `progress`, `failed`, `nopdf`,
+`mixed`, `clean`, or `stuck`.
+
+## Scripts
+
+- `npm run lint` - ESLint
+- `npm test` - Vitest
+- `npm run build` - typecheck and build
+- `npm run types` - generate TypeScript types
+
+`src/api/schema.json` and `src/api/types.ts` are generated from
+`api/app/schemas.py`. Run `npm run types` after a schema change.
