@@ -298,6 +298,23 @@ def test_build_findings_default_detail_is_raw_id():
     assert fs[0].evidence == "[https://x.test/] image-alt"
 
 
+def test_build_findings_cuts_detail_not_page_prefix():
+    idx = build_reverse_index(SHARED_MAPPING, "axe")
+    url = "h" * 150
+    detail = "d" * 300
+    (finding,) = build_findings(idx, "image-alt", "axe-core", "fail", url, detail)
+    assert finding.evidence == f"[{url}] " + ("d" * 157) + "..."
+    assert finding.evidence.startswith(f"[{url}] ")
+
+
+def test_build_findings_short_url_and_detail_are_unchanged():
+    idx = build_reverse_index(SHARED_MAPPING, "axe")
+    (finding,) = build_findings(
+        idx, "image-alt", "axe-core", "fail", "https://x.test", "short detail"
+    )
+    assert finding.evidence == "[https://x.test] short detail"
+
+
 def test_build_findings_unknown_id_returns_empty(caplog):
     idx = build_reverse_index(SHARED_MAPPING, "axe")
     with caplog.at_level(logging.DEBUG):

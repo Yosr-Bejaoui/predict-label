@@ -80,9 +80,8 @@ def build_findings(
     if not check_ids:
         log.debug("%s: raw id %r not in mapping, ignored", source, raw_id)
         return []
-    evidence = _cut(
-        evidence_with_page(page_url, detail if detail is not None else raw_id)
-    )
+    detail_text = detail if detail is not None else raw_id
+    evidence = evidence_with_page(page_url, _cut(detail_text))
     return [
         Finding(check_id=check_id, source=source, status=status, evidence=evidence)
         for check_id in check_ids
