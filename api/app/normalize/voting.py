@@ -111,32 +111,32 @@ def vote(check_id: str, findings: list[Finding], coverage: str) -> VoteResult:
         return VoteResult("needs-review", 0.50, evidence, sorted(set(fail_sources + pass_sources)))
 
     if len(fail_engines) >= 2:
-        evidence = _join_and_trim(
-            [
-                _source_evidence(finding)
-                for engine in fail_engines
-                for finding in engine_findings[engine]
-            ]
-        )
+        detailed = [
+            _source_evidence(finding)
+            for engine in fail_engines
+            for finding in engine_findings[engine]
+            if finding.evidence and finding.evidence.strip()
+        ]
+        evidence = _join_and_trim(detailed)
         return VoteResult("fail", 0.90, evidence or _fallback(sources), sources)
 
     if len(fail_engines) == 1:
-        evidence = _join_and_trim(
-            [
-                _source_evidence(finding)
-                for finding in engine_findings[fail_engines[0]]
-            ]
-        )
+        detailed = [
+            _source_evidence(finding)
+            for finding in engine_findings[fail_engines[0]]
+            if finding.evidence and finding.evidence.strip()
+        ]
+        evidence = _join_and_trim(detailed)
         return VoteResult("fail", 0.70, evidence or _fallback(sources), sources)
 
     if review_engines:
-        evidence = _join_and_trim(
-            [
-                f"{finding.source} could not decide: {finding.evidence}"
-                for engine in review_engines
-                for finding in engine_findings[engine]
-            ]
-        )
+        detailed = [
+            f"{finding.source} could not decide: {finding.evidence}"
+            for engine in review_engines
+            for finding in engine_findings[engine]
+            if finding.evidence and finding.evidence.strip()
+        ]
+        evidence = _join_and_trim(detailed)
         return VoteResult("needs-review", 0.50, evidence or _fallback(sources), sources)
 
     if coverage == "manual-only":
