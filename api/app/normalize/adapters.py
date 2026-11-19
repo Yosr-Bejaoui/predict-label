@@ -244,9 +244,8 @@ def adapt_wave(raw: dict, page_url: str, mapping: Mapping) -> list[Finding]:
             if not count:  # 0 instances = no issue (Phase 4 also skips zero counts)
                 continue
             description = str(item.get("description", "")).strip()
-            evidence = _cut(
-                f"[{page_url}] {wave_id}: {count} instance(s). {description}"
-            ).strip()
+            detail = f"{wave_id}: {count} instance(s). {description}".strip()
+            evidence = evidence_with_page(page_url, _cut(detail))
             for check_id in check_ids:
                 try:
                     findings.append(

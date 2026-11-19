@@ -152,7 +152,14 @@ def test_evidence_prefix_format_and_cut():
     raw = wave_raw(error={"alt_missing": it("alt_missing", 3, "x" * 500)})
     (f,) = adapt_wave(raw, URL, MAPPING)
     assert f.evidence.startswith(f"[{URL}] alt_missing: 3 instance(s).")
-    assert len(f.evidence) <= 160 and f.evidence.endswith("...")
+    assert f.evidence.endswith("...")
+
+
+def test_wave_cuts_detail_before_adding_long_page_prefix():
+    url = "h" * 150
+    raw = wave_raw(error={"alt_missing": it("alt_missing", 3, "d" * 300)})
+    (f,) = adapt_wave(raw, url, MAPPING)
+    assert f.evidence == f"[{url}] " + ("alt_missing: 3 instance(s). " + "d" * 300)[:157] + "..."
 
 
 def test_empty_description_still_gives_valid_evidence():

@@ -98,3 +98,22 @@ def test_evidence_is_trimmed_per_source_and_in_total():
     )
     assert len(result.evidence) <= 600
     assert "..." in result.evidence
+
+
+@pytest.mark.parametrize(
+    ("status", "source"),
+    [
+        ("fail", "axe-core"),
+        ("needs-review", "axe-core"),
+    ],
+)
+def test_empty_fail_or_review_evidence_uses_fallback(status, source):
+    empty = Finding.model_construct(
+        check_id="alt_text",
+        source=source,
+        status=status,
+        evidence="",
+    )
+    result = vote("alt_text", [empty], "deterministic")
+    assert result.status == status
+    assert result.evidence == "No details provided by axe-core."
