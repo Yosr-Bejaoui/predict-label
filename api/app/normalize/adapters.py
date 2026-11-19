@@ -80,7 +80,9 @@ def build_findings(
     if not check_ids:
         log.debug("%s: raw id %r not in mapping, ignored", source, raw_id)
         return []
-    evidence = evidence_with_page(page_url, detail if detail is not None else raw_id)
+    evidence = _cut(
+        evidence_with_page(page_url, detail if detail is not None else raw_id)
+    )
     return [
         Finding(check_id=check_id, source=source, status=status, evidence=evidence)
         for check_id in check_ids
@@ -109,6 +111,10 @@ def _axe_fail_detail(item: dict) -> str:
 
 
 def adapt_axe(raw: dict, page_url: str, mapping: Mapping) -> list[Finding]:
+    if not isinstance(raw, dict):
+        log.debug("axe-core: raw is not a dict, ignored")
+        return []
+
     index = build_reverse_index(mapping, "axe")
     findings: list[Finding] = []
 
@@ -155,10 +161,18 @@ def _lighthouse_error_detail(audit_id: str, audit: dict) -> str:
 
 
 def adapt_lighthouse(raw: dict, page_url: str, mapping: Mapping) -> list[Finding]:
+    if not isinstance(raw, dict):
+        log.debug("lighthouse: raw is not a dict, ignored")
+        return []
+
     index = build_reverse_index(mapping, "lighthouse")
     findings: list[Finding] = []
 
-    for audit_id, audit in (raw.get("audits") or {}).items():
+    audits = raw.get("audits")
+    if not isinstance(audits, dict):
+        return []
+
+    for audit_id, audit in audits.items():
         if not isinstance(audit, dict):
             continue
         mode = audit.get("scoreDisplayMode")

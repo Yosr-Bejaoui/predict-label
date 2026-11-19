@@ -307,6 +307,14 @@ def test_build_findings_unknown_id_returns_empty(caplog):
 
 # ------------------------------------------------ adapt_axe
 
+@pytest.mark.parametrize("raw", [None, [], "not-json"])
+def test_axe_none_and_non_dict_raw_return_empty(raw):
+    assert adapt_axe(raw, URL, AXE_MAPPING) == []
+
+
+def test_axe_empty_dict_raw_returns_empty():
+    assert adapt_axe({}, URL, AXE_MAPPING) == []
+
 def test_axe_violation_is_fail():
     raw = {"violations": [{
         "id": "image-alt", "help": "Images must have alternative text",
@@ -365,6 +373,14 @@ def test_axe_nested_target_is_flattened():
 
 
 # ------------------------------------------------ adapt_lighthouse
+
+@pytest.mark.parametrize("raw", [None, [], "not-json"])
+def test_lighthouse_none_and_non_dict_raw_return_empty(raw):
+    assert adapt_lighthouse(raw, URL, LH_MAPPING) == []
+
+
+def test_lighthouse_empty_dict_raw_returns_empty():
+    assert adapt_lighthouse({}, URL, LH_MAPPING) == []
 
 def test_lighthouse_binary_pass():
     raw = _lh(**{"document-title": {"scoreDisplayMode": "binary", "score": 1, "title": "Has title"}})
