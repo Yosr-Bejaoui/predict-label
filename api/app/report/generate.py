@@ -9,13 +9,13 @@ validated reports are cached.
 """
 
 from __future__ import annotations
-from .validation import validate_rule_numbers
 
 from .. import llm  # adapt: wherever llm.py lives
 from ..schemas import NormalizedReport
 from .prompts import SUPPORTED_LANGUAGES, build_system_prompt, build_user_message
 from .report_cache import cache_get, cache_key, cache_set
 from .report_data import build_data
+from .validation import validate_rule_numbers
 
 # Low temperature: the report must stick to DATA, not be creative.
 TEMPERATURE = 0.1

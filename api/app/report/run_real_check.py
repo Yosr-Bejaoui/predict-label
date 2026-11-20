@@ -10,7 +10,7 @@ import shutil
 import sys
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlparse
@@ -100,7 +100,7 @@ mapping = adapters.load_mapping(MAPPING_FILE)
 checklist = load_checklist(CHECKLIST_FILE)
 normalized = normalize(
     url=URL,
-    scanned_at=datetime.now(timezone.utc),
+    scanned_at=datetime.now(UTC),
     pages_scanned=pages_scanned,
     raw_deterministic=raw_deterministic,
     agent_findings=agent_findings,
@@ -121,7 +121,7 @@ data = build_data(normalized, rule_names)
 report_md = ""
 for attempt in range(1, MAX_LLM_TRIES + 1):
     report_md = generate_report(normalized, rule_names, language=LANG)
-    n_sec = len(re.findall(r"^## ", report_md, flags=re.M))
+    n_sec = len(re.findall(r"^## ", report_md, flags=re.MULTILINE))
     if report_md != _fallback_report() and n_sec == 9:
         break
     wait = 30 * attempt
@@ -148,7 +148,7 @@ for c in sorted(set(CRITERION_PATTERN.findall(report_md)) - allowed_criteria(dat
 if re.search(r"[\u0660-\u0669\u06f0-\u06f9]", report_md):
     problems.append("Chiffres arabes-indiens trouves (la regle 2 demande 0-9)")
 
-n_sections = len(re.findall(r"^## ", report_md, flags=re.M))
+n_sections = len(re.findall(r"^## ", report_md, flags=re.MULTILINE))
 if n_sections != 9:
     problems.append(f"9 sections attendues, {n_sections} trouvees")
 

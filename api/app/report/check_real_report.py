@@ -18,10 +18,10 @@ from dotenv import load_dotenv
 ROOT_DIR = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT_DIR / ".env")
 
-from api.app.report.generate import _fallback_report, generate_report  # noqa: E402
-from api.app.report.report_data import allowed_criteria, build_data  # noqa: E402
-from api.app.report.validation import CRITERION_PATTERN  # noqa: E402
-from api.app.schemas import NormalizedReport  # noqa: E402
+from api.app.report.generate import _fallback_report, generate_report
+from api.app.report.report_data import allowed_criteria, build_data
+from api.app.report.validation import CRITERION_PATTERN
+from api.app.schemas import NormalizedReport
 
 URL_PATTERN = re.compile(r"https?://[^\s)>\]\"']+")
 PERCENT_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*[%٪]")
@@ -57,7 +57,7 @@ def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list
         problems.append("Arabic-Indic digits found (rule 2 asks for 0-9)")
 
     # 3. Exactly nine sections
-    headings = re.findall(r"^## ", report_md, flags=re.M)
+    headings = re.findall(r"^## ", report_md, flags=re.MULTILINE)
     if len(headings) != 9:
         problems.append(f"Expected 9 sections, found {len(headings)}")
 

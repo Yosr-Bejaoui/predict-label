@@ -63,11 +63,11 @@ def check_report(text: str, data: dict, lang: str) -> list[str]:
 
     if norm.lstrip().startswith("```"):
         problems.append("output is wrapped in a code fence")
-    if len(re.findall(r"^#(?!#)\s", norm, re.M)) != 1:
+    if len(re.findall(r"^#(?!#)\s", norm, re.MULTILINE)) != 1:
         problems.append("expected exactly one '# ' title line")
 
-    h2 = re.findall(r"^##(?!#)\s*(\d)", norm, re.M)
-    if len(re.findall(r"^##(?!#)", norm, re.M)) != 9:
+    h2 = re.findall(r"^##(?!#)\s*(\d)", norm, re.MULTILINE)
+    if len(re.findall(r"^##(?!#)", norm, re.MULTILINE)) != 9:
         problems.append("expected exactly nine '## ' headings")
     if [int(n) for n in h2] != list(range(1, 10)):
         problems.append(f"headings are not numbered 1..9 in order (got {h2})")

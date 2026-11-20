@@ -1,7 +1,8 @@
 import pytest
-from api.app.report.report_data import build_data, allowed_criteria
+
 from api.app import llm  # adapt: wherever llm.py lives
 from api.app.report.generate import TEMPERATURE, generate_report
+from api.app.report.report_data import allowed_criteria, build_data
 from api.app.report.sample_report import (
     SAMPLE_RULE_NAMES,
     injection_report,

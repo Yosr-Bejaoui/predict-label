@@ -14,8 +14,8 @@ from dotenv import load_dotenv
 ROOT_DIR = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT_DIR / ".env")
 
-from api.app.report.generate import _fallback_report, generate_report  # noqa: E402
-from api.app.report.sample_report import SAMPLE_RULE_NAMES, sample_report  # noqa: E402
+from api.app.report.generate import _fallback_report, generate_report
+from api.app.report.sample_report import SAMPLE_RULE_NAMES, sample_report
 
 OUTPUT_DIR = ROOT_DIR / "docs" / "report_samples"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

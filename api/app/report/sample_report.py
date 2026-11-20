@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import copy
 
-from  ..schemas import NormalizedReport  # adapt: from predict_label.schemas import ...
+from ..schemas import NormalizedReport  # adapt: from predict_label.schemas import ...
 
 SAMPLE_DICT: dict = {
     "schema_version": "1.0.0",
