@@ -39,9 +39,6 @@ FORBIDDEN_CLAIMS = (
 
 
 def load_rule_names() -> dict[str, str]:
-    """Adapt: read rule names from your checklist.csv (check_id -> rule name)."""
-    import csv
-
     path = ROOT_DIR / "checklist.csv"  # adapt the path
     with path.open(encoding="utf-8-sig", newline="") as f:
         return {
