@@ -93,14 +93,12 @@ def test_report_is_stored_in_the_cache_folder(calls, tmp_path):
     assert len(files) == 1
     assert files[0].read_text(encoding="utf-8") == FAKE_REPORT
 
+
 def test_retry_when_first_report_has_invented_criterion(monkeypatch):
     data = build_data(sample_report(), SAMPLE_RULE_NAMES)
     valid_criterion = next(iter(allowed_criteria(data)))
 
-    responses = [
-        "The criterion 9.9.9 is failing.",
-        f"The criterion {valid_criterion} is failing."
-    ]
+    responses = ["The criterion 9.9.9 is failing.", f"The criterion {valid_criterion} is failing."]
 
     recorded_calls = []
 
@@ -110,11 +108,7 @@ def test_retry_when_first_report_has_invented_criterion(monkeypatch):
 
     monkeypatch.setattr(llm, "complete_text", fake_complete_text)
 
-    result = generate_report(
-        sample_report(),
-        SAMPLE_RULE_NAMES,
-        "en"
-    )
+    result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
 
     assert valid_criterion in result
     assert len(recorded_calls) == 2
@@ -129,26 +123,20 @@ def test_second_invalid_report_returns_fallback(monkeypatch):
 
     monkeypatch.setattr(llm, "complete_text", fake_complete_text)
 
-    result = generate_report(
-        sample_report(),
-        SAMPLE_RULE_NAMES,
-        "en"
-    )
+    result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
 
     assert len(recorded_calls) == 2
     assert "fallback" in result.lower()
     assert "could not be generated" in result.lower()
+
+
 def test_fallback_when_second_attempt_is_invalid(monkeypatch):
     def fake_complete_text(system, user, temperature=0.2):
         return "The criterion 9.9.9 is failing."
 
     monkeypatch.setattr(llm, "complete_text", fake_complete_text)
 
-    result = generate_report(
-        sample_report(),
-        SAMPLE_RULE_NAMES,
-        "en"
-    )
+    result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
 
     assert "fallback" in result.lower()
     assert "could not be generated" in result.lower()
@@ -160,11 +148,7 @@ def test_fallback_when_llm_fails(monkeypatch):
 
     monkeypatch.setattr(llm, "complete_text", fake_complete_text)
 
-    result = generate_report(
-        sample_report(),
-        SAMPLE_RULE_NAMES,
-        "fr"
-    )
+    result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "fr")
 
     assert "fallback" in result.lower()
     assert "could not be generated" in result.lower()

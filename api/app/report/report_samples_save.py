@@ -46,10 +46,7 @@ def generate_with_retry(language: str) -> str:
 
         if attempt < MAX_ATTEMPTS:
             wait = BASE_WAIT_SECONDS * attempt
-            print(
-                f"  Fallback received (attempt {attempt}/{MAX_ATTEMPTS}), "
-                f"waiting {wait}s..."
-            )
+            print(f"  Fallback received (attempt {attempt}/{MAX_ATTEMPTS}), waiting {wait}s...")
             time.sleep(wait)
 
     raise RuntimeError(

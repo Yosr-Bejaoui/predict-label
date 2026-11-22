@@ -1,9 +1,10 @@
-﻿"""Tout-en-un : scan -> (crawl + agents) -> normalize -> rapport LLM -> controle des inventions.
+"""Tout-en-un : scan -> (crawl + agents) -> normalize -> rapport LLM -> controle des inventions.
 
 Usage : python run_real_check.py https://site.com en [--strict] [--no-agents]
   --strict     arret si axe, lighthouse ou wave echoue
   --no-agents  pas de crawl ni d'agents (agent_findings vide)
 """
+
 import logging
 import re
 import shutil
@@ -125,8 +126,10 @@ for attempt in range(1, MAX_LLM_TRIES + 1):
     if report_md != _fallback_report() and n_sec == 9:
         break
     wait = 30 * attempt
-    print(f"  Rapport invalide ou de secours (essai {attempt}/{MAX_LLM_TRIES}), "
-          f"nouvel essai dans {wait}s...")
+    print(
+        f"  Rapport invalide ou de secours (essai {attempt}/{MAX_LLM_TRIES}), "
+        f"nouvel essai dans {wait}s..."
+    )
     time.sleep(wait)
 else:
     sys.exit("LLM indisponible apres plusieurs essais. Reessaie plus tard.")
@@ -171,8 +174,14 @@ for tool in ("axe-core", "lighthouse", "wave", "pa11y", "tenon", "sortsite"):
     if tool in report_md.lower() and tool not in used_tools:
         problems.append(f"Outil cite mais absent des sources : {tool}")
 
-for phrase in ("is compliant", "is accessible", "fully accessible", "conforms to",
-               "est conforme", "est accessible"):
+for phrase in (
+    "is compliant",
+    "is accessible",
+    "fully accessible",
+    "conforms to",
+    "est conforme",
+    "est accessible",
+):
     if phrase in report_md.lower():
         problems.append(f"Affirmation interdite : '{phrase}'")
 

@@ -28,8 +28,13 @@ PERCENT_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*[%٪]")
 ARABIC_DIGITS = re.compile(r"[٠-٩۰-۹]")
 KNOWN_TOOLS = ("axe-core", "lighthouse", "wave", "pa11y", "tenon", "sortsite")
 FORBIDDEN_CLAIMS = (
-    "is compliant", "is accessible", "fully accessible", "conforms to",
-    "est conforme", "est accessible", "entièrement accessible",
+    "is compliant",
+    "is accessible",
+    "fully accessible",
+    "conforms to",
+    "est conforme",
+    "est accessible",
+    "entièrement accessible",
 )
 
 
@@ -39,8 +44,10 @@ def load_rule_names() -> dict[str, str]:
 
     path = ROOT_DIR / "checklist.csv"  # adapt the path
     with path.open(encoding="utf-8-sig", newline="") as f:
-        return {r["common_check_id"]: r.get("rule_name", r["common_check_id"])
-                for r in csv.DictReader(f)}
+        return {
+            r["common_check_id"]: r.get("rule_name", r["common_check_id"])
+            for r in csv.DictReader(f)
+        }
 
 
 def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list[str]:
@@ -64,7 +71,9 @@ def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list
     # 4. Every failed / needs-review criterion must be mentioned
     for c in all_checks:
         if c["status"] in ("fail", "needs-review") and c["wcag_criterion"] not in report_md:
-            problems.append(f"Missing {c['status']} criterion: {c['wcag_criterion']} ({c['check_id']})")
+            problems.append(
+                f"Missing {c['status']} criterion: {c['wcag_criterion']} ({c['check_id']})"
+            )
 
     # 5. Invented percentages
     ok_percents = {round(c["confidence"] * 100) for c in all_checks if "confidence" in c}

@@ -99,7 +99,9 @@ def run_one(lang: str, size: str, args: argparse.Namespace) -> bool:
     system = build_system_prompt(lang)
     user = build_user_message(data)
     print(f"\n=== {lang} / {size} / prompt v{PROMPT_VERSION} ===")
-    print(f"system: {len(system)} chars, user: {len(user)} chars (~{(len(system) + len(user)) // 4} tokens in)")
+    print(
+        f"system: {len(system)} chars, user: {len(user)} chars (~{(len(system) + len(user)) // 4} tokens in)"
+    )
     if args.dry_run:
         print("dry run: no call made")
         return True
@@ -133,13 +135,19 @@ def run_one(lang: str, size: str, args: argparse.Namespace) -> bool:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--lang", choices=["en", "fr", "ar", "all"], required=True)
     ap.add_argument("--size", choices=["mini", "full"], default="mini")
     ap.add_argument("--temperature", type=float, default=0.1)
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--retries", action="store_true", help="keep llm.py retries and fallback models")
-    ap.add_argument("--save-sample", action="store_true", help="full size only: write docs/report_samples/")
+    ap.add_argument(
+        "--retries", action="store_true", help="keep llm.py retries and fallback models"
+    )
+    ap.add_argument(
+        "--save-sample", action="store_true", help="full size only: write docs/report_samples/"
+    )
     ap.add_argument("--yes", action="store_true", help="allow --lang all with --size full")
     args = ap.parse_args()
 

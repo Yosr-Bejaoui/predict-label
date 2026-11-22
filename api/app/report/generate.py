@@ -28,7 +28,6 @@ def _generate_once(data: dict, language: str) -> str:
     return llm.complete_text(system, user, temperature=TEMPERATURE).strip()
 
 
-
 def generate_report(
     normalized: NormalizedReport,
     rule_names: dict[str, str],
@@ -69,11 +68,7 @@ def generate_report(
         system = build_system_prompt(language)
         user = build_user_message(data) + retry_instruction
 
-        text = llm.complete_text(
-            system,
-            user,
-            temperature=TEMPERATURE
-        ).strip()
+        text = llm.complete_text(system, user, temperature=TEMPERATURE).strip()
 
         # 4. Validate the second attempt
         if validate_rule_numbers(text, data):
@@ -86,6 +81,8 @@ def generate_report(
     except llm.LLMError:
         # LLM unavailable: return a safe English fallback
         return _fallback_report()
+
+
 def _fallback_report() -> str:
     """Return a safe English report when LLM generation fails."""
     return """# Accessibility Audit Report
