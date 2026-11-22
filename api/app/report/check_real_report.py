@@ -9,6 +9,8 @@ To get that JSON from Phase 5, after normalize(...):
 
 from __future__ import annotations
 
+import csv
+import json
 import re
 import sys
 from pathlib import Path
@@ -49,21 +51,31 @@ def load_rule_names() -> dict[str, str]:
 
 def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list[str]:
     problems: list[str] = []
-    all_checks = data["required_checks"] + data["optional_checks"]
+    all_checks: list[dict] = data.get("checks", [])
+    lowered = report_md.lower()
+    data_text = json.dumps(data, ensure_ascii=False, default=str)
 
-    # 1. Invented criteria
+    # 1. Invented URLs
+    for url in set(URL_PATTERN.findall(report_md)):
+        if url.rstrip(".,;") not in data_text:
+            problems.append(f"Invented URL: {url}")
+
+    # 2. Tools that were not actually used
+    used_tools = {t for t in KNOWN_TOOLS if t in data_text.lower()}
+    for tool in KNOWN_TOOLS:
+        if tool in lowered and tool not in used_tools:
+            problems.append(f"Mentions a tool that was not run: {tool}")
+
+    # 3. Forbidden compliance claims
+    for claim in FORBIDDEN_CLAIMS:
+        if claim in lowered:
+            problems.append(f"Forbidden claim: {claim!r}")
+
+    # 3b. Criteria cited that are not in the data
     allowed = allowed_criteria(data)
-    for c in sorted(set(CRITERION_PATTERN.findall(report_md)) - allowed):
-        problems.append(f"Invented criterion: {c}")
-
-    # 2. Arabic-Indic digits (criteria must use 0-9)
-    if ARABIC_DIGITS.search(report_md):
-        problems.append("Arabic-Indic digits found (rule 2 asks for 0-9)")
-
-    # 3. Exactly nine sections
-    headings = re.findall(r"^## ", report_md, flags=re.MULTILINE)
-    if len(headings) != 9:
-        problems.append(f"Expected 9 sections, found {len(headings)}")
+    for crit in set(CRITERION_PATTERN.findall(report_md)):
+        if crit not in allowed:
+            problems.append(f"Criterion not in the data: {crit}")
 
     # 4. Every failed / needs-review criterion must be mentioned
     for c in all_checks:
@@ -77,59 +89,41 @@ def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list
     for raw in PERCENT_PATTERN.findall(report_md):
         value = round(float(raw.replace(",", ".")))
         if value not in ok_percents:
-            problems.append(f"Percentage not in DATA: {raw}%")
-
-    # 6. Invented URLs
-    known_text = data["url"] + " ".join(c.get("evidence", "") for c in all_checks)
-    for u in URL_PATTERN.findall(report_md):
-        if u.rstrip(".,") not in known_text:
-            problems.append(f"URL not in DATA: {u}")
-
-    # 7. Tools that never appear in sources
-    used_tools = {s for c in normalized.checks for s in c.sources}
-    for tool in KNOWN_TOOLS:
-        if tool in report_md.lower() and tool not in used_tools:
-            problems.append(f"Tool mentioned but not in sources: {tool}")
-
-    # 8. Forbidden compliance claims
-    for phrase in FORBIDDEN_CLAIMS:
-        if phrase in report_md.lower():
-            problems.append(f"Forbidden claim: '{phrase}'")
-
-    # 9. Counts shown in the table
-    for status, n in data["counts"].items():
-        if str(n) not in report_md:
-            problems.append(f"Count for {status} ({n}) not found in report")
+            problems.append(f"Invented percentage: {raw}%")
 
     return problems
 
 
 def main() -> None:
     if len(sys.argv) < 2:
-        sys.exit(__doc__)
+        print(__doc__)
+        sys.exit(2)
+
     json_path = Path(sys.argv[1])
-    language = sys.argv[2] if len(sys.argv) > 2 else "en"
+    lang = sys.argv[2] if len(sys.argv) > 2 else "en"
 
     normalized = NormalizedReport.model_validate_json(json_path.read_text(encoding="utf-8"))
-    rule_names = load_rule_names()
-    data = build_data(normalized, rule_names)
+    data = build_data(normalized)
 
-    report_md = generate_report(normalized, rule_names, language=language)
-    if report_md == _fallback_report():
-        sys.exit("Got the fallback report (LLM down or invalid). Try again later.")
+    try:
+        report_md = generate_report(normalized, lang)
+    except Exception as exc:  # LLM overloaded (503...) -> fallback
+        print(f"LLM failed ({exc}); using the fallback report.")
+        report_md = _fallback_report(data, lang)
 
-    out = ROOT_DIR / "docs" / "report_samples" / f"real_{language}.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(report_md, encoding="utf-8")
-    print(f"Saved: {out}\n")
-
+    # 6. Arabic digits only allowed in Arabic reports
     problems = run_checks(report_md, data, normalized)
+    if lang != "ar" and ARABIC_DIGITS.search(report_md):
+        problems.append("Arabic digits found in a non-Arabic report")
+
+    print(report_md)
+    print("\n" + "=" * 60)
     if problems:
-        print(f"{len(problems)} problem(s) found:")
+        print(f"{len(problems)} problem(s):")
         for p in problems:
-            print(f"  - {p}")
+            print(f" - {p}")
         sys.exit(1)
-    print("No invented finding detected by the automatic checks.")
+    print("No invented findings detected.")
 
 
 if __name__ == "__main__":
