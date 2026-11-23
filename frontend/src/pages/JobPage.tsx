@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useJob } from '../hooks/useJob'
 import ProgressView from '../components/ProgressView'
+import ReportView from '../components/ReportView'
 
 export default function JobPage() {
   const { jobId = '' } = useParams()
@@ -21,7 +22,7 @@ export default function JobPage() {
   return (
     <>
       <ProgressView status={data?.status.status} error={data?.status.error ?? null} timedOut={timedOut} onRetry={retry} />
-      {data?.status.status === 'done' && <p className='p-6'>{t('progress.done')}</p>}
+      {data?.status.status === 'done' && data.report && <ReportView report={data.report} />}
     </>
   )
 }
