@@ -1,0 +1,358 @@
+{
+  "$defs": {
+    "AnalyzeRequest": {
+      "additionalProperties": false,
+      "description": "Request payload to initiate a new website accessibility analysis.",
+      "properties": {
+        "language": {
+          "default": "en",
+          "description": "Preferred language for the accessibility evaluation report.",
+          "enum": [
+            "en",
+            "fr",
+            "ar"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "url": {
+          "description": "Target website URL to crawl and analyze.",
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "AnalyzeRequest",
+      "type": "object"
+    },
+    "CheckResult": {
+      "additionalProperties": false,
+      "description": "The consolidated final verdict for an accessibility check rule.",
+      "properties": {
+        "check_id": {
+          "description": "Check identifier in snake_case format.",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "title": "Check Id",
+          "type": "string"
+        },
+        "confidence": {
+          "description": "Confidence score for the verdict between 0.0 and 1.0 inclusive.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "default": "",
+          "description": "Consolidated evidence or failure explanation for the check verdict.",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "level": {
+          "description": "WCAG conformance level (A, AA, or AAA).",
+          "enum": [
+            "A",
+            "AA",
+            "AAA"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "scope": {
+          "description": "Compliance scope: required for legal compliance or optional.",
+          "enum": [
+            "required",
+            "optional"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "sources": {
+          "description": "List of tools or agents that contributed to this check verdict.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "status": {
+          "description": "Final consensus verdict status for this check rule.",
+          "enum": [
+            "pass",
+            "fail",
+            "needs-review",
+            "not-applicable",
+            "not-checked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "wcag_criterion": {
+          "description": "WCAG success criterion identifier (e.g., 1.1.1, 1.4.10).",
+          "pattern": "^[1-4]\\.\\d{1,2}\\.\\d{1,2}$",
+          "title": "Wcag Criterion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_id",
+        "wcag_criterion",
+        "level",
+        "scope",
+        "status",
+        "confidence"
+      ],
+      "title": "CheckResult",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "description": "A single source verdict on an accessibility check before voting aggregation.",
+      "properties": {
+        "check_id": {
+          "description": "Check identifier in snake_case format.",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "title": "Check Id",
+          "type": "string"
+        },
+        "evidence": {
+          "default": "",
+          "description": "Supporting evidence or failure details from the source.",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "source": {
+          "description": "Scanner or agent that produced this finding (e.g. axe-core).",
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "description": "Accessibility verdict status from this source.",
+          "enum": [
+            "pass",
+            "fail",
+            "needs-review",
+            "not-applicable",
+            "not-checked"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check_id",
+        "source",
+        "status"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "JobResult": {
+      "additionalProperties": false,
+      "description": "Result payload returned by GET /result/{job_id}.",
+      "properties": {
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Report"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Generated report if the job completed successfully, else None."
+        },
+        "status": {
+          "$ref": "#/$defs/JobStatus",
+          "description": "Current status and metadata of the analysis job."
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "JobResult",
+      "type": "object"
+    },
+    "JobStatus": {
+      "additionalProperties": false,
+      "description": "Status tracking information for an asynchronous accessibility scan job.",
+      "properties": {
+        "created_at": {
+          "description": "UTC timezone-aware timestamp when the job was initially created.",
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Error details if the job encountered a failure, otherwise None.",
+          "title": "Error"
+        },
+        "job_id": {
+          "description": "Unique identifier assigned to the scan job.",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "status": {
+          "description": "Current execution lifecycle state of the job.",
+          "enum": [
+            "queued",
+            "crawling",
+            "scanning",
+            "generating_report",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "status",
+        "created_at"
+      ],
+      "title": "JobStatus",
+      "type": "object"
+    },
+    "NormalizedReport": {
+      "additionalProperties": false,
+      "description": "Aggregated accessibility scan report containing normalized check results.",
+      "properties": {
+        "checks": {
+          "description": "List of finalized check results.",
+          "items": {
+            "$ref": "#/$defs/CheckResult"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "pages_scanned": {
+          "description": "Total number of web pages crawled and scanned.",
+          "minimum": 0,
+          "title": "Pages Scanned",
+          "type": "integer"
+        },
+        "scanned_at": {
+          "description": "UTC timezone-aware timestamp when the scan was executed.",
+          "format": "date-time",
+          "title": "Scanned At",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "description": "Schema contract version identifier.",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "url": {
+          "description": "Target web page URL that was scanned.",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "scanned_at",
+        "pages_scanned",
+        "checks"
+      ],
+      "title": "NormalizedReport",
+      "type": "object"
+    },
+    "Report": {
+      "additionalProperties": false,
+      "description": "Complete accessibility evaluation report formatted for display or export.",
+      "properties": {
+        "language": {
+          "description": "Language code of the report content.",
+          "enum": [
+            "en",
+            "fr",
+            "ar"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "normalized": {
+          "$ref": "#/$defs/NormalizedReport",
+          "description": "Normalized scan data and check results."
+        },
+        "pdf_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional URL pointing to an exported PDF copy of this report.",
+          "title": "Pdf Url"
+        },
+        "report_text": {
+          "description": "Full text or markdown content of the generated report.",
+          "title": "Report Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "normalized",
+        "language",
+        "report_text"
+      ],
+      "title": "Report",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "AnalyzeRequest": {
+      "$ref": "#/$defs/AnalyzeRequest"
+    },
+    "CheckResult": {
+      "$ref": "#/$defs/CheckResult"
+    },
+    "Finding": {
+      "$ref": "#/$defs/Finding"
+    },
+    "JobResult": {
+      "$ref": "#/$defs/JobResult"
+    },
+    "JobStatus": {
+      "$ref": "#/$defs/JobStatus"
+    },
+    "NormalizedReport": {
+      "$ref": "#/$defs/NormalizedReport"
+    },
+    "Report": {
+      "$ref": "#/$defs/Report"
+    }
+  },
+  "required": [
+    "AnalyzeRequest",
+    "JobStatus",
+    "Finding",
+    "CheckResult",
+    "NormalizedReport",
+    "Report",
+    "JobResult"
+  ],
+  "title": "ApiModels",
+  "type": "object"
+}
