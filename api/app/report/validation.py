@@ -26,24 +26,97 @@ def validate_rule_numbers(report: str, data: dict) -> bool:
     return len(invented) == 0
 
 
-COMPLIANCE_CLAIMS = (
-    "is compliant",
-    "is fully compliant",
-    "fully accessible",
-    "conforms to",
-    "est conforme",
-    "non-conformités avérées",
-    "conformité réelle",
-    "est entièrement conforme",
-    "entièrement accessible",
-    "متوافق تمام",
-    "متطابق تمام",
-    "ممتثل تمام",
-    "الموقع متوافق",
-    "الموقع ملتزم",
-    "الموقع متطابق",
-    "لا يمكن اعتبار الموقع ممتثلاً بشكل كامل",
+EN_POSITIVE_CLAIMS = (
+    r"\bis compliant\b",
+    r"\bis accessible\b",
+    r"\bfully accessible\b",
+    r"\bmeets wcag\b",
+    r"\bconforms to\b",
 )
+FR_POSITIVE_CLAIMS = (
+    r"\best conforme\b",
+    r"\best accessible\b",
+    r"\bentièrement accessible\b",
+    r"\brépond aux\b",
+)
+AR_POSITIVE_CLAIMS = (
+    "".join(chr(code) for code in (0x0645, 0x0645, 0x062A, 0x062B, 0x0644)),
+    "".join(chr(code) for code in (0x0645, 0x062A, 0x0648, 0x0627, 0x0641, 0x0642)),
+    "".join(chr(code) for code in (0x064A, 0x062A, 0x0648, 0x0627, 0x0641, 0x0642, 0x20, 0x0645, 0x0639)),
+    "".join(chr(code) for code in (0x0645, 0x0637, 0x0627, 0x0628, 0x0642)),
+)
+
+EN_NEGATION_MARKERS = (
+    " not ", " cannot ", " can't ", " no ", " neither ", " unable ",
+    "does not", "should not",
+)
+FR_NEGATION_MARKERS = (
+    " ne ", " pas ", " ne peut", " non ", " aucun ", "aucune ",
+    " impossible ", "ne garantit",
+)
+AR_NEGATION_MARKERS = (
+    "".join(chr(code) for code in (0x0644, 0x0627)),
+    "".join(chr(code) for code in (0x0644, 0x0645)),
+    "".join(chr(code) for code in (0x063A, 0x064A, 0x0631)),
+    "".join(chr(code) for code in (0x0644, 0x064A, 0x0633)),
+    "".join(chr(code) for code in (0x0644, 0x0627, 0x20, 0x064A, 0x0645, 0x0643, 0x0646)),
+    "".join(chr(code) for code in (0x0644, 0x0627, 0x20, 0x064A, 0x0639, 0x0646, 0x064A)),
+)
+
+
+def _sentences(text: str) -> list[str]:
+    return [
+        sentence.strip()
+        for sentence in re.split(r"(?<=[.!?。؟])\s+|\n+", text)
+        if sentence.strip()
+    ]
+
+
+def _has_negation(sentence: str, language_markers: tuple[str, ...]) -> bool:
+    padded = f" {sentence.lower()} "
+    if any(marker in padded if marker.startswith(" ") else marker in padded
+           for marker in language_markers):
+        return True
+    return bool(re.search(r"\bne\b.*\bpas\b", padded, flags=re.IGNORECASE))
+
+
+def _has_arabic_negation(sentence: str) -> bool:
+    padded = f" {sentence} "
+    word_markers = tuple(
+        "".join(chr(code) for code in codes)
+        for codes in (
+            (0x0644, 0x0627),
+            (0x0644, 0x0645),
+            (0x063A, 0x064A, 0x0631),
+            (0x0644, 0x064A, 0x0633),
+        )
+    )
+    if any(re.search(rf"(?:^|\s){re.escape(marker)}(?:$|\s)", padded)
+           for marker in word_markers):
+        return True
+    phrases = tuple(
+        "".join(chr(code) for code in codes)
+        for codes in (
+            (0x0644, 0x0627, 0x20, 0x064A, 0x0645, 0x0643, 0x0646),
+            (0x0644, 0x0627, 0x20, 0x064A, 0x0639, 0x0646, 0x064A),
+        )
+    )
+    return any(marker in sentence for marker in phrases)
+
+
+def _positive_compliance_claims(text: str) -> list[str]:
+    violations: list[str] = []
+    for sentence in _sentences(text):
+        lowered = sentence.lower()
+        matches_en = any(re.search(pattern, lowered) for pattern in EN_POSITIVE_CLAIMS)
+        matches_fr = any(re.search(pattern, lowered) for pattern in FR_POSITIVE_CLAIMS)
+        if matches_en and not _has_negation(sentence, EN_NEGATION_MARKERS):
+            violations.append(sentence)
+        elif matches_fr and not _has_negation(sentence, FR_NEGATION_MARKERS):
+            violations.append(sentence)
+        elif any(marker in sentence for marker in AR_POSITIVE_CLAIMS) and not _has_arabic_negation(sentence):
+            violations.append(sentence)
+    return violations
 
 
 def validate_report(report: str, data: dict) -> list[str]:
@@ -72,9 +145,9 @@ def validate_report(report: str, data: dict) -> list[str]:
     if len(headings) != 9 or [int(number) for number in headings] != list(range(1, 10)):
         problems.append("report must contain exactly nine numbered sections 1 through 9")
 
-    claims = [phrase for phrase in COMPLIANCE_CLAIMS if phrase in lowered]
+    claims = _positive_compliance_claims(report)
     if claims:
-        problems.append("forbidden compliance claim: " + ", ".join(claims))
+        problems.append("forbidden compliance claim: " + " | ".join(claims))
 
     required = data.get("required_checks", [])
     has_needs_review = any(c["status"] == "needs-review" for c in required)

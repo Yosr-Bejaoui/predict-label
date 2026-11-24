@@ -79,16 +79,72 @@ def test_validate_report_rejects_compliance_claim_in_english_french_and_arabic()
     for claim in (
         "This site is compliant",
         "Ce site est conforme",
-        "Le site présente des non-conformités avérées",
-        "confirmer leur conformité réelle",
-        "الموقع متوافق تمام",
-        "لا يمكن اعتبار الموقع ممتثلاً بشكل كامل",
     ):
         report = "\n".join(
             [f"## {number}. Section" for number in range(1, 10)]
             + [claim]
         )
         assert any("compliance claim" in problem for problem in validate_report(report, data))
+
+    from app.report.validation import _positive_compliance_claims
+
+    arabic_sentence = "".join(
+        chr(code)
+        for code in (
+            0x0627, 0x0644, 0x0645, 0x0648, 0x0642, 0x0639, 0x20,
+            0x0645, 0x062A, 0x0648, 0x0627, 0x0641, 0x0642, 0x20,
+            0x062A, 0x0645, 0x0627, 0x0645,
+        )
+    )
+    assert _positive_compliance_claims(arabic_sentence) == [arabic_sentence]
+
+
+def test_positive_compliance_sentence_check_accepts_negated_and_conditional():
+    data = {"required_checks": [], "optional_checks": []}
+    accepted = (
+        "لا يمكن اعتبار الموقع ممتثلاً بشكل كامل بناءً على هذا الفحص وحده",
+        "This scan cannot confirm that the site is compliant",
+        "Le site présente des non-conformités avérées",
+        "Il faut confirmer leur conformité réelle",
+    )
+    for sentence in accepted:
+        report = "\n".join(
+            [f"## {number}. Section" for number in range(1, 10)]
+            + [sentence]
+        )
+        assert not any(
+            "compliance claim" in problem
+            for problem in validate_report(report, data)
+        )
+
+
+def test_positive_compliance_sentence_check_rejects_positive_claims():
+    data = {"required_checks": [], "optional_checks": []}
+    for sentence in (
+        "The site is fully accessible",
+        "Le site est conforme au WCAG",
+    ):
+        report = "\n".join(
+            [f"## {number}. Section" for number in range(1, 10)]
+            + [sentence]
+        )
+        assert any(
+            "compliance claim" in problem
+            for problem in validate_report(report, data)
+        )
+
+    from app.report.validation import _positive_compliance_claims
+
+    arabic_sentence = "".join(
+        chr(code)
+        for code in (
+            0x0627, 0x0644, 0x0645, 0x0648, 0x0642, 0x0639, 0x20,
+            0x0645, 0x0645, 0x062A, 0x062B, 0x0644, 0x20,
+            0x0644, 0x0645, 0x0639, 0x0627, 0x064A, 0x064A, 0x0631,
+            0x20, 0x0627, 0x0644, 0x0648, 0x0635, 0x0648, 0x0644,
+        )
+    )
+    assert _positive_compliance_claims(arabic_sentence) == [arabic_sentence]
 
 
 def test_validate_report_rejects_missing_fail_and_needs_review():

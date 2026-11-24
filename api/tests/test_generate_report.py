@@ -3,7 +3,6 @@ import pytest
 from app import llm
 from app.report.generate import TEMPERATURE, generate_report
 from app.report.report_data import build_data
-from app.report.validation import ReportValidationError
 from scripts.sample_report import (
     SAMPLE_RULE_NAMES,
     injection_report,
@@ -158,10 +157,10 @@ def test_second_invalid_report_returns_fallback(monkeypatch):
 
     monkeypatch.setattr(llm, "complete_text", fake_complete_text)
 
-    with pytest.raises(ReportValidationError):
-        generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
+    result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
 
     assert len(recorded_calls) == 2
+    assert "Deterministic fallback" in result
 
 
 def test_fallback_when_second_attempt_is_invalid(monkeypatch):
@@ -170,8 +169,8 @@ def test_fallback_when_second_attempt_is_invalid(monkeypatch):
 
     monkeypatch.setattr(llm, "complete_text", fake_complete_text)
 
-    with pytest.raises(ReportValidationError):
-        generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
+    result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
+    assert "Deterministic fallback" in result
 
 
 def test_fallback_when_llm_fails(monkeypatch):
@@ -182,5 +181,52 @@ def test_fallback_when_llm_fails(monkeypatch):
 
     result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "fr")
 
-    assert "fallback" in result.lower()
-    assert "could not be generated" in result.lower()
+    assert "Rapport déterministe" in result
+
+
+@pytest.mark.parametrize(
+    "language",
+    ("en", "fr", "ar"),
+)
+def test_deterministic_fallback_passes_validation(monkeypatch, language):
+    def fake_complete_text(system, user, temperature=0.2):
+        raise llm.LLMError("LLM unavailable")
+
+    monkeypatch.setattr(llm, "complete_text", fake_complete_text)
+    normalized = sample_report()
+    data = build_data(normalized, SAMPLE_RULE_NAMES)
+    result = generate_report(normalized, SAMPLE_RULE_NAMES, language)
+    from app.report.validation import validate_report
+
+    assert validate_report(result, data) == []
+
+
+def test_zero_fail_normalized_report_has_valid_data():
+    normalized = sample_report()
+    normalized.checks = [check for check in normalized.checks if check.status != "fail"]
+    data = build_data(normalized, SAMPLE_RULE_NAMES)
+    assert data["counts"]["fail"] == 0
+    assert all(check["status"] != "fail" for check in data["required_checks"])
+
+
+def test_all_not_checked_normalized_report(monkeypatch):
+    normalized = sample_report()
+    for check in normalized.checks:
+        if check.scope == "required":
+            check.status = "not-checked"
+            check.evidence = ""
+            check.confidence = 0.0
+    monkeypatch.setattr(llm, "complete_text", lambda *args, **kwargs: "")
+    monkeypatch.setattr(llm, "_call_with_retry", lambda *args, **kwargs: "")
+    result = generate_report(normalized, SAMPLE_RULE_NAMES, "en")
+    assert "not-checked" in result or "not checked" in result
+
+
+def test_normalized_report_from_failed_crawl_has_zero_pages_and_valid_fallback(monkeypatch):
+    normalized = sample_report()
+    normalized.pages_scanned = 0
+    normalized.checks = []
+    monkeypatch.setattr(llm, "complete_text", lambda *args, **kwargs: "")
+    monkeypatch.setattr(llm, "_call_with_retry", lambda *args, **kwargs: "")
+    result = generate_report(normalized, SAMPLE_RULE_NAMES, "en")
+    assert "pages scanned: 0" in result
