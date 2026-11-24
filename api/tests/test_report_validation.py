@@ -88,14 +88,7 @@ def test_validate_report_rejects_compliance_claim_in_english_french_and_arabic()
 
     from app.report.validation import _positive_compliance_claims
 
-    arabic_sentence = "".join(
-        chr(code)
-        for code in (
-            0x0627, 0x0644, 0x0645, 0x0648, 0x0642, 0x0639, 0x20,
-            0x0645, 0x062A, 0x0648, 0x0627, 0x0641, 0x0642, 0x20,
-            0x062A, 0x0645, 0x0627, 0x0645,
-        )
-    )
+    arabic_sentence = "الموقع متوافق تمام"
     assert _positive_compliance_claims(arabic_sentence) == [arabic_sentence]
 
 
@@ -105,7 +98,7 @@ def test_positive_compliance_sentence_check_accepts_negated_and_conditional():
         "لا يمكن اعتبار الموقع ممتثلاً بشكل كامل بناءً على هذا الفحص وحده",
         "This scan cannot confirm that the site is compliant",
         "Le site présente des non-conformités avérées",
-        "Il faut confirmer leur conformité réelle",
+        "il faut confirmer leur conformité réelle",
     )
     for sentence in accepted:
         report = "\n".join(
@@ -135,15 +128,7 @@ def test_positive_compliance_sentence_check_rejects_positive_claims():
 
     from app.report.validation import _positive_compliance_claims
 
-    arabic_sentence = "".join(
-        chr(code)
-        for code in (
-            0x0627, 0x0644, 0x0645, 0x0648, 0x0642, 0x0639, 0x20,
-            0x0645, 0x0645, 0x062A, 0x062B, 0x0644, 0x20,
-            0x0644, 0x0645, 0x0639, 0x0627, 0x064A, 0x064A, 0x0631,
-            0x20, 0x0627, 0x0644, 0x0648, 0x0635, 0x0648, 0x0644,
-        )
-    )
+    arabic_sentence = "الموقع ممتثل لمعايير الوصول"
     assert _positive_compliance_claims(arabic_sentence) == [arabic_sentence]
 
 

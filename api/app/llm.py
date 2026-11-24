@@ -44,6 +44,11 @@ def _redact_secrets(text: str) -> str:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if api_key:
         redacted = redacted.replace(api_key, "[REDACTED]")
+    redacted = redacted.replace(API_ROOT, "[REDACTED_URL]")
+    redacted = redacted.replace(
+        "https://generativelanguage.googleapis.com",
+        "[REDACTED_URL]",
+    )
     return redacted
 
 
@@ -82,6 +87,16 @@ def _call(system: str, user: str, *, model: str, temperature: float, json_mode: 
 
     try:
         parts = data["candidates"][0]["content"]["parts"]
+        if not isinstance(parts, list) or not parts:
+            if isinstance(parts, list) and not parts:
+                raise LLMError("empty response from the model")
+            raise LLMError(
+                "unexpected response: " + _redact_secrets(str(data)[:200])
+            )
+        if any(not isinstance(part, dict) or "text" not in part for part in parts):
+            raise LLMError(
+                "unexpected response: " + _redact_secrets(str(data)[:200])
+            )
         text = "".join(p.get("text", "") for p in parts)
     except (KeyError, IndexError, TypeError) as e:  # blocked or malformed answer
         raise LLMError(

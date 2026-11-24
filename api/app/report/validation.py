@@ -39,12 +39,8 @@ FR_POSITIVE_CLAIMS = (
     r"\bentièrement accessible\b",
     r"\brépond aux\b",
 )
-AR_POSITIVE_CLAIMS = (
-    "".join(chr(code) for code in (0x0645, 0x0645, 0x062A, 0x062B, 0x0644)),
-    "".join(chr(code) for code in (0x0645, 0x062A, 0x0648, 0x0627, 0x0641, 0x0642)),
-    "".join(chr(code) for code in (0x064A, 0x062A, 0x0648, 0x0627, 0x0641, 0x0642, 0x20, 0x0645, 0x0639)),
-    "".join(chr(code) for code in (0x0645, 0x0637, 0x0627, 0x0628, 0x0642)),
-)
+# Positive Arabic compliance claims: compliant, accessible, meets/conforms, matching.
+AR_POSITIVE_CLAIMS = ("ممتثل", "متوافق", "يتوافق مع", "مطابق")
 
 EN_NEGATION_MARKERS = (
     " not ", " cannot ", " can't ", " no ", " neither ", " unable ",
@@ -54,14 +50,8 @@ FR_NEGATION_MARKERS = (
     " ne ", " pas ", " ne peut", " non ", " aucun ", "aucune ",
     " impossible ", "ne garantit",
 )
-AR_NEGATION_MARKERS = (
-    "".join(chr(code) for code in (0x0644, 0x0627)),
-    "".join(chr(code) for code in (0x0644, 0x0645)),
-    "".join(chr(code) for code in (0x063A, 0x064A, 0x0631)),
-    "".join(chr(code) for code in (0x0644, 0x064A, 0x0633)),
-    "".join(chr(code) for code in (0x0644, 0x0627, 0x20, 0x064A, 0x0645, 0x0643, 0x0646)),
-    "".join(chr(code) for code in (0x0644, 0x0627, 0x20, 0x064A, 0x0639, 0x0646, 0x064A)),
-)
+# Arabic negation and doubt markers: no, did not, non/not, is not, cannot, does not mean.
+AR_NEGATION_MARKERS = ("لا", "لم", "غير", "ليس", "لا يمكن", "لا يعني")
 
 
 def _sentences(text: str) -> list[str]:
@@ -73,6 +63,8 @@ def _sentences(text: str) -> list[str]:
 
 
 def _has_negation(sentence: str, language_markers: tuple[str, ...]) -> bool:
+    # Known limit: a sentence containing both a positive claim and a negation word
+    # is not flagged; human review of report samples remains necessary.
     padded = f" {sentence.lower()} "
     if any(marker in padded if marker.startswith(" ") else marker in padded
            for marker in language_markers):
@@ -82,25 +74,11 @@ def _has_negation(sentence: str, language_markers: tuple[str, ...]) -> bool:
 
 def _has_arabic_negation(sentence: str) -> bool:
     padded = f" {sentence} "
-    word_markers = tuple(
-        "".join(chr(code) for code in codes)
-        for codes in (
-            (0x0644, 0x0627),
-            (0x0644, 0x0645),
-            (0x063A, 0x064A, 0x0631),
-            (0x0644, 0x064A, 0x0633),
-        )
-    )
+    word_markers = ("لا", "لم", "غير", "ليس")
     if any(re.search(rf"(?:^|\s){re.escape(marker)}(?:$|\s)", padded)
            for marker in word_markers):
         return True
-    phrases = tuple(
-        "".join(chr(code) for code in codes)
-        for codes in (
-            (0x0644, 0x0627, 0x20, 0x064A, 0x0645, 0x0643, 0x0646),
-            (0x0644, 0x0627, 0x20, 0x064A, 0x0639, 0x0646, 0x064A),
-        )
-    )
+    phrases = ("لا يمكن", "لا يعني")
     return any(marker in sentence for marker in phrases)
 
 
