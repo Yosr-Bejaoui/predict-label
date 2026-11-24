@@ -32,6 +32,8 @@ COMPLIANCE_CLAIMS = (
     "fully accessible",
     "conforms to",
     "est conforme",
+    "non-conformités avérées",
+    "conformité réelle",
     "est entièrement conforme",
     "entièrement accessible",
     "متوافق تمام",

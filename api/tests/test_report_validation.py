@@ -79,6 +79,8 @@ def test_validate_report_rejects_compliance_claim_in_english_french_and_arabic()
     for claim in (
         "This site is compliant",
         "Ce site est conforme",
+        "Le site présente des non-conformités avérées",
+        "confirmer leur conformité réelle",
         "الموقع متوافق تمام",
         "لا يمكن اعتبار الموقع ممتثلاً بشكل كامل",
     ):
