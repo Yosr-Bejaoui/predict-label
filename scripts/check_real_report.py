@@ -1,7 +1,7 @@
 """Run report generation on a REAL NormalizedReport and look for invented findings.
 
 Usage (from the repo root):
-    python -m api.app.report.check_real_report path/to/normalized_report.json fr
+ python scripts/check_real_report.py path/to/normalized_report.json fr
 
 To get that JSON from Phase 5, after normalize(...):
     Path("real_report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")
@@ -14,16 +14,12 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from dotenv import load_dotenv
+if TYPE_CHECKING:
+    from app.schemas import NormalizedReport
 
-ROOT_DIR = Path(__file__).resolve().parents[3]
-load_dotenv(ROOT_DIR / ".env")
-
-from api.app.report.generate import _fallback_report, generate_report
-from api.app.report.report_data import allowed_criteria, build_data
-from api.app.report.validation import CRITERION_PATTERN
-from api.app.schemas import NormalizedReport
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 URL_PATTERN = re.compile(r"https?://[^\s)>\]\"']+")
 PERCENT_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*[%٪]")
@@ -41,7 +37,7 @@ FORBIDDEN_CLAIMS = (
 
 
 def load_rule_names() -> dict[str, str]:
-    path = ROOT_DIR / "checklist.csv"  # adapt the path
+    path = ROOT_DIR / "data" / "checklist.csv"
     with path.open(encoding="utf-8-sig", newline="") as f:
         return {
             r["common_check_id"]: r.get("rule_name", r["common_check_id"])
@@ -50,6 +46,9 @@ def load_rule_names() -> dict[str, str]:
 
 
 def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list[str]:
+    from app.report.report_data import allowed_criteria
+    from app.report.validation import CRITERION_PATTERN
+
     problems: list[str] = []
     all_checks: list[dict] = data.get("checks", [])
     lowered = report_md.lower()
@@ -95,6 +94,13 @@ def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list
 
 
 def main() -> None:
+    sys.path.insert(0, str(ROOT_DIR / "api"))
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT_DIR / ".env")
+    from app.report.generate import _fallback_report, generate_report
+    from app.report.report_data import build_data
+    from app.schemas import NormalizedReport
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(2)
@@ -103,13 +109,14 @@ def main() -> None:
     lang = sys.argv[2] if len(sys.argv) > 2 else "en"
 
     normalized = NormalizedReport.model_validate_json(json_path.read_text(encoding="utf-8"))
-    data = build_data(normalized)
+    rule_names = load_rule_names()
+    data = build_data(normalized, rule_names)
 
     try:
-        report_md = generate_report(normalized, lang)
+        report_md = generate_report(normalized, rule_names, lang)
     except Exception as exc:  # LLM overloaded (503...) -> fallback
         print(f"LLM failed ({exc}); using the fallback report.")
-        report_md = _fallback_report(data, lang)
+        report_md = _fallback_report()
 
     # 6. Arabic digits only allowed in Arabic reports
     problems = run_checks(report_md, data, normalized)

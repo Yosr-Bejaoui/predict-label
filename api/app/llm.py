@@ -39,6 +39,14 @@ class _HttpError(Exception):
         self.code = code
 
 
+def _redact_secrets(text: str) -> str:
+    redacted = text
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if api_key:
+        redacted = redacted.replace(api_key, "[REDACTED]")
+    return redacted
+
+
 def _models() -> list[str]:
     main = os.environ.get("LLM_MODEL", DEFAULT_MODEL)
     extra = os.environ.get("LLM_FALLBACK_MODELS", "")
@@ -69,13 +77,16 @@ def _call(system: str, user: str, *, model: str, temperature: float, json_mode: 
         with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        raise _HttpError(e.code, e.read().decode("utf-8", "replace")[:300]) from e
+        body = e.read().decode("utf-8", "replace")[:300]
+        raise _HttpError(e.code, _redact_secrets(body)) from e
 
     try:
         parts = data["candidates"][0]["content"]["parts"]
         text = "".join(p.get("text", "") for p in parts)
     except (KeyError, IndexError, TypeError) as e:  # blocked or malformed answer
-        raise LLMError(f"unexpected response: {str(data)[:200]}") from e
+        raise LLMError(
+            "unexpected response: " + _redact_secrets(str(data)[:200])
+        ) from e
     if not text.strip():
         raise LLMError("empty response from the model")
     return text.strip()
@@ -90,10 +101,11 @@ def _call_with_retry(system: str, user: str, *, temperature: float, json_mode: b
                 return _call(system, user, model=model, temperature=temperature, json_mode=json_mode)
             except Exception as e:
                 code = getattr(e, "code", None)
-                logger.warning("LLM error on %s (code=%s): %s", model, code, str(e)[:200])
+                safe_error = _redact_secrets(str(e)[:200])
+                logger.warning("LLM error on %s (code=%s): %s", model, code, safe_error)
                 retryable = not isinstance(e, LLMError) and (code is None or code in RETRYABLE_CODES)
                 if not retryable or delay is None:
-                    errors.append(f"{model}: {str(e)[:150]}")
+                    errors.append(f"{model}: {_redact_secrets(str(e)[:150])}")
                     break  # next model
                 time.sleep(delay)
     raise LLMError("LLM call failed -> " + " || ".join(errors))

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 
 SUPPORTED_LANGUAGES = ("en", "fr", "ar")
 LANGUAGE_NAMES = {"en": "English", "fr": "French", "ar": "Arabic"}

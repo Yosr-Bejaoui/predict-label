@@ -3,6 +3,8 @@
 key = sha256 of (DATA, language, prompt version, model)
 Each report is stored as <key>.md in a git-ignored folder (<repo>/.cache/reports
 by default, or REPORT_CACHE_DIR if set, which tests use).
+There is intentionally no expiry: changing DATA, language, prompt version or
+model produces a different key.
 
 The cache is an optimisation, never a dependency: any disk problem is logged
 and treated as a miss, so it can never break report generation.

@@ -1,5 +1,5 @@
 
-from api.app.report.validation import validate_rule_numbers
+from app.report.validation import validate_report, validate_rule_numbers
 
 
 def sample_data():
@@ -56,3 +56,47 @@ def test_report_without_criteria_is_valid():
     report = "Le site présente plusieurs problèmes."
 
     assert validate_rule_numbers(report, data) is True
+
+
+def test_validate_report_checks_sections_failures_human_and_unchecked():
+    data = {
+        "required_checks": [
+            {"wcag_criterion": "1.1.1", "status": "fail"},
+            {"wcag_criterion": "2.1.2", "status": "needs-review"},
+            {"wcag_criterion": "1.3.2", "status": "not-checked"},
+        ],
+        "optional_checks": [],
+    }
+    report = "\n".join(
+        [f"## {number}. Section" for number in range(1, 10)]
+        + ["1.1.1", "2.1.2", "a human must review", "1.3.2 is not checked"]
+    )
+    assert validate_report(report, data) == []
+
+
+def test_validate_report_rejects_compliance_claim_in_english_french_and_arabic():
+    data = {"required_checks": [], "optional_checks": []}
+    for claim in (
+        "This site is compliant",
+        "Ce site est conforme",
+        "الموقع متوافق تمام",
+        "لا يمكن اعتبار الموقع ممتثلاً بشكل كامل",
+    ):
+        report = "\n".join(
+            [f"## {number}. Section" for number in range(1, 10)]
+            + [claim]
+        )
+        assert any("compliance claim" in problem for problem in validate_report(report, data))
+
+
+def test_validate_report_rejects_missing_fail_and_needs_review():
+    data = {
+        "required_checks": [
+            {"wcag_criterion": "1.1.1", "status": "fail"},
+            {"wcag_criterion": "2.1.2", "status": "needs-review"},
+        ],
+        "optional_checks": [],
+    }
+    report = "\n".join([f"## {number}. Section" for number in range(1, 10)])
+    problems = validate_report(report, data)
+    assert any("fail/needs-review" in problem for problem in problems)

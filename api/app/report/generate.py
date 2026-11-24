@@ -11,11 +11,11 @@ validated reports are cached.
 from __future__ import annotations
 
 from .. import llm  # adapt: wherever llm.py lives
-from ..schemas import NormalizedReport
+from ..schemas import NormalizedReport, Report
 from .prompts import SUPPORTED_LANGUAGES, build_system_prompt, build_user_message
 from .report_cache import cache_get, cache_key, cache_set
 from .report_data import build_data
-from .validation import validate_rule_numbers
+from .validation import ReportValidationError, validate_report
 
 # Low temperature: the report must stick to DATA, not be creative.
 TEMPERATURE = 0.1
@@ -47,13 +47,16 @@ def generate_report(
     cached = cache_get(key)
 
     if cached is not None:
-        return cached
+        problems = validate_report(cached, data)
+        if not problems:
+            return cached
 
     try:
         # 2. First LLM attempt
         text = _generate_once(data, language)
 
-        if validate_rule_numbers(text, data):
+        problems = validate_report(text, data)
+        if not problems:
             cache_set(key, text)
             return text
 
@@ -71,16 +74,35 @@ def generate_report(
         text = llm.complete_text(system, user, temperature=TEMPERATURE).strip()
 
         # 4. Validate the second attempt
-        if validate_rule_numbers(text, data):
+        problems = validate_report(text, data)
+        if not problems:
             cache_set(key, text)
             return text
 
-        # 5. Both attempts returned invalid reports
-        return _fallback_report()
+        raise ReportValidationError(
+            "Generated report failed validation after retry: " + "; ".join(problems)
+        )
 
     except llm.LLMError:
         # LLM unavailable: return a safe English fallback
         return _fallback_report()
+
+
+def build_report(
+    normalized: NormalizedReport,
+    rule_names: dict[str, str],
+    language: str = "en",
+    *,
+    pdf_url: str | None = None,
+) -> Report:
+    """Build the schema-level Report object for the pipeline."""
+    report_text = generate_report(normalized, rule_names, language)
+    return Report(
+        normalized=normalized,
+        language=language,
+        report_text=report_text,
+        pdf_url=pdf_url,
+    )
 
 
 def _fallback_report() -> str:

@@ -1,13 +1,13 @@
 import json
 
-from api.app.report.report_data import (
+from app.report.report_data import (
     CHECK_FIELDS,
     DETAIL_FIELDS,
     TOP_FIELDS,
     allowed_criteria,
     build_data,
 )
-from api.app.report.sample_report import (
+from scripts.sample_report import (
     EXPECTED_SUMMARY,
     SAMPLE_RULE_NAMES,
     injection_report,

@@ -8,14 +8,9 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
+import sys
 
-from dotenv import load_dotenv
-
-ROOT_DIR = Path(__file__).resolve().parents[3]
-load_dotenv(ROOT_DIR / ".env")
-
-from api.app.report.generate import _fallback_report, generate_report
-from api.app.report.sample_report import SAMPLE_RULE_NAMES, sample_report
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 OUTPUT_DIR = ROOT_DIR / "docs" / "report_samples"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -32,6 +27,9 @@ BASE_WAIT_SECONDS = 15
 
 def generate_with_retry(language: str) -> str:
     """Call generate_report until it returns something other than the fallback."""
+    from app.report.generate import _fallback_report, generate_report
+    from scripts.sample_report import SAMPLE_RULE_NAMES, sample_report
+
     fallback = _fallback_report()
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -56,6 +54,10 @@ def generate_with_retry(language: str) -> str:
 
 
 def main() -> None:
+    sys.path.insert(0, str(ROOT_DIR / "api"))
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT_DIR / ".env")
     for language, filename in LANGUAGES.items():
         print(f"Generating report: {language.upper()}")
         report = generate_with_retry(language)

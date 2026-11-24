@@ -2,11 +2,11 @@
 
 Run from the repo root (so relative imports work):
 
-    python -m api.app.report.tune_prompt --lang en --size mini --dry-run
-    python -m api.app.report.tune_prompt --lang en --size mini
-    python -m api.app.report.tune_prompt --lang fr --size mini
-    python -m api.app.report.tune_prompt --lang ar --size mini
-    python -m api.app.report.tune_prompt --lang fr --size full --save-sample
+ python scripts/tune_prompt.py --lang en --size mini --dry-run
+ python scripts/tune_prompt.py --lang en --size mini
+ python scripts/tune_prompt.py --lang fr --size mini
+ python scripts/tune_prompt.py --lang ar --size mini
+ python scripts/tune_prompt.py --lang fr --size full --save-sample
 
 Quota savers:
 - "mini" = 5 checks instead of 8 (shorter prompt, shorter answer).
@@ -26,19 +26,6 @@ import re
 import sys
 from pathlib import Path
 
-try:  # llm.py only reads os.environ; load .env here
-    from dotenv import load_dotenv
-
-    load_dotenv()
-except ImportError:
-    pass
-
-from .. import llm  # adapt: wherever llm.py lives
-from ..schemas import NormalizedReport
-from .prompts import PROMPT_VERSION, build_system_prompt, build_user_message
-from .report_data import allowed_criteria, build_data
-from .sample_report import SAMPLE_DICT, SAMPLE_RULE_NAMES
-
 MINI_IDS = {"alt_text", "color_contrast", "keyboard_trap", "page_title", "contrast_enhanced"}
 TUNING_DIR = Path(".cache/tuning")
 SAMPLES_DIR = Path("docs/report_samples")
@@ -49,6 +36,11 @@ CRITERION_RE = re.compile(r"(?<![\d.])[1-4]\.\d{1,2}\.\d{1,2}(?![\d.])")
 
 
 def make_data(size: str) -> dict:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
+    from app.report.report_data import build_data
+    from app.schemas import NormalizedReport
+    from scripts.sample_report import SAMPLE_DICT, SAMPLE_RULE_NAMES
+
     d = copy.deepcopy(SAMPLE_DICT)
     if size == "mini":
         d["checks"] = [c for c in d["checks"] if c["check_id"] in MINI_IDS]
@@ -58,6 +50,8 @@ def make_data(size: str) -> dict:
 
 def check_report(text: str, data: dict, lang: str) -> list[str]:
     """Cheap automatic checks. They do NOT replace reading the report."""
+    from app.report.report_data import allowed_criteria
+
     problems: list[str] = []
     norm = text.translate(_DIGITS)
 
@@ -95,6 +89,9 @@ def check_report(text: str, data: dict, lang: str) -> list[str]:
 
 
 def run_one(lang: str, size: str, args: argparse.Namespace) -> bool:
+    from app import llm
+    from app.report.prompts import PROMPT_VERSION, build_system_prompt, build_user_message
+
     data = make_data(size)
     system = build_system_prompt(lang)
     user = build_user_message(data)
@@ -135,6 +132,16 @@ def run_one(lang: str, size: str, args: argparse.Namespace) -> bool:
 
 
 def main() -> int:
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "api"))
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(root / ".env")
+    except ImportError:
+        pass
+    from app import llm
+
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
