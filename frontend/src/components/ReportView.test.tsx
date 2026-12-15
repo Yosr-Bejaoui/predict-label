@@ -1,3 +1,4 @@
+import { axe } from 'jest-axe'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ReportView, { summarizeRequired } from './ReportView'
@@ -49,7 +50,7 @@ it('renders zero failures and 78 not-checked checks without inventing problems',
   expect(screen.getAllByText('Not checked').length).toBeGreaterThan(0)
   expect(screen.getAllByText('0', { selector: 'dd' })).toHaveLength(4)
   expect(screen.getByText('78', { selector: 'dd' })).toBeInTheDocument()
-  expect(screen.getAllByText(/Low confidence/).length).toBe(78)
+  expect(screen.getAllByRole('cell', { name: /Low confidence/ })).toHaveLength(78)
 })
 
 it('sorts failures first and supports row expansion', async () => {
@@ -78,6 +79,84 @@ it('keeps report HTML inert and scrolls code blocks horizontally', () => {
   expect(container.querySelector('script')).not.toBeInTheDocument()
   expect(screen.getByText(/window.bad/)).toBeInTheDocument()
   expect(container.querySelector('pre')).not.toBeNull()
+})
+
+it('blocks untrusted Markdown images and unsafe link protocols', () => {
+  const rawHtml = '<img src=x onerror=alert(1)>'
+  const { container } = render(<ReportView report={report([check({})], {
+    report_text: [
+      '![x](https://attacker.example/p.png?d=secret)',
+      rawHtml,
+      '[click](javascript:alert(1))',
+      '[mail](mailto:a@b.c)',
+      '[ok](https://example.com)',
+    ].join('\n\n'),
+  })} />)
+
+  expect(container.querySelector('img')).not.toBeInTheDocument()
+  expect(container.textContent).toContain('x')
+  expect(container.textContent).toContain(rawHtml)
+
+  const links = Array.from(container.querySelectorAll('.markdown-body a'))
+  const clickLink = links.find((link) => link.textContent === 'click')
+  const mailLink = links.find((link) => link.textContent === 'mail')
+  const okLink = links.find((link) => link.textContent === 'ok')
+  expect(clickLink?.getAttribute('href')).toBeNull()
+  expect(mailLink?.getAttribute('href')).toBeNull()
+  expect(okLink).toHaveAttribute('href', 'https://example.com')
+  expect(okLink).toHaveAttribute('target', '_blank')
+  expect(okLink).toHaveAttribute('rel', 'noopener noreferrer')
+})
+
+it('renders page URLs and evidence as plain text', async () => {
+  const rawHtml = '<img src=x onerror=alert(1)>'
+  const user = userEvent.setup()
+  const maliciousReport = report([check({ status: 'fail', evidence: rawHtml })])
+  maliciousReport.normalized.url = rawHtml
+
+  const { container } = render(<ReportView report={maliciousReport} />)
+  await user.click(screen.getByRole('button', { name: /1.1.1/ }))
+
+  expect(container.querySelector('img')).not.toBeInTheDocument()
+  expect(container.textContent).toContain(rawHtml)
+})
+
+it('has no accessibility violations for fail rows, collapsed or expanded', async () => {
+  const user = userEvent.setup()
+  const { container } = render(<ReportView report={report([
+    check({ status: 'fail', evidence: 'Missing alternative text' }),
+  ])} />)
+
+  expect((await axe(container)).violations).toEqual([])
+  await user.click(screen.getByRole('button', { name: /1.1.1/ }))
+  expect((await axe(container)).violations).toEqual([])
+})
+
+it('has no accessibility violations for not-checked rows', async () => {
+  const { container } = render(<ReportView report={report([
+    check({ status: 'not-checked', confidence: 0 }),
+  ])} />)
+
+  expect((await axe(container)).violations).toEqual([])
+})
+
+it('has no accessibility violations when PDF is unavailable', async () => {
+  const { container } = render(<ReportView report={report(
+    [check({})],
+    { pdf_url: null },
+  )} />)
+
+  expect((await axe(container)).violations).toEqual([])
+})
+
+it('has no accessibility violations for an Arabic right-to-left report', async () => {
+  const { container } = render(<ReportView report={report(
+    [check({})],
+    { language: 'ar', report_text: '# تقرير\n\nنتائج الفحص.' },
+  )} />)
+
+  expect(container.querySelector('main')).toHaveAttribute('dir', 'rtl')
+  expect((await axe(container)).violations).toEqual([])
 })
 
 it('renders AAA rules in a collapsed best-practice section', () => {

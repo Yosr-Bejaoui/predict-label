@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import rules from '../data/rules.json'
 import type { CheckResult, Report } from '../api/types'
 
@@ -39,6 +39,22 @@ const statusIcon: Record<CheckResult['status'], string> = {
 
 const confidenceLabel = (confidence: number) =>
   confidence >= 0.8 ? 'High confidence' : confidence >= 0.5 ? 'Medium confidence' : 'Low confidence'
+
+const markdownComponents: Components = {
+  a: ({ children, href }) => (
+    <a href={href || undefined} target="_blank" rel="noopener noreferrer">{children}</a>
+  ),
+  img: ({ alt }) => alt ?? null,
+}
+
+function transformMarkdownUrl(url: string) {
+  try {
+    const protocol = new URL(url).protocol
+    return protocol === 'http:' || protocol === 'https:' ? url : ''
+  } catch {
+    return ''
+  }
+}
 
 export function summarizeRequired(checks: CheckResult[]) {
   const counts: Record<CheckResult['status'], number> = {
@@ -151,7 +167,7 @@ export default function ReportView({ report }: { report: Report }) {
 
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
-            <thead><tr><th>Rule</th><th>Level</th><th>Status</th><th>Confidence</th></tr></thead>
+            <thead><tr><th scope="col">Rule</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col">Confidence</th></tr></thead>
             <tbody>
               {visibleChecks.map((check) => {
                 const rule = ruleById.get(check.check_id)
@@ -173,15 +189,17 @@ export default function ReportView({ report }: { report: Report }) {
                     <td className={`border p-2 status-${check.status}`}><span aria-hidden="true">{statusIcon[check.status]}</span> {statusLabel[check.status]}</td>
                     <td className="border p-2">{confidenceLabel(check.confidence)} ({check.confidence.toFixed(2)})</td>
                   </tr>,
-                  isExpanded && (
-                    <tr key={`${check.check_id}-details`} id={`details-${check.check_id}`}>
-                      <td colSpan={4} className="border p-3">
-                        <p className="break-words whitespace-pre-wrap"><strong>Evidence:</strong> {check.evidence || 'No evidence provided.'}</p>
-                        <p><strong>Sources:</strong> {check.sources?.join(', ') || 'No sources provided.'}</p>
-                        <p><strong>Confidence:</strong> {confidenceLabel(check.confidence)}</p>
-                      </td>
-                    </tr>
-                  ),
+                  <tr
+                    key={`${check.check_id}-details`}
+                    id={`details-${check.check_id}`}
+                    hidden={!isExpanded}
+                  >
+                    <td colSpan={4} className="border p-3">
+                      <p className="break-words whitespace-pre-wrap"><strong>Evidence:</strong> {check.evidence || 'No evidence provided.'}</p>
+                      <p><strong>Sources:</strong> {check.sources?.join(', ') || 'No sources provided.'}</p>
+                      <p><strong>Confidence:</strong> {confidenceLabel(check.confidence)}</p>
+                    </td>
+                  </tr>,
                 ]
               })}
             </tbody>
@@ -201,7 +219,12 @@ export default function ReportView({ report }: { report: Report }) {
         <section aria-labelledby="generated-heading" className="mt-8">
           <h2 id="generated-heading" className="text-xl font-semibold">Generated report</h2>
           <div className="markdown-body mt-3">
-            <ReactMarkdown>{report.report_text}</ReactMarkdown>
+            <ReactMarkdown
+              components={markdownComponents}
+              urlTransform={transformMarkdownUrl}
+            >
+              {report.report_text}
+            </ReactMarkdown>
           </div>
         </section>
       )}
