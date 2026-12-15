@@ -10,7 +10,25 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    from app.schemas import NormalizedReport
+
+
+def generate_and_validate_report(
+    normalized: NormalizedReport,
+    rule_names: dict[str, str],
+    language: str,
+) -> tuple[str, list[str], dict]:
+    from app.report.generate import generate_report
+    from app.report.report_data import build_data
+    from app.report.validation import validate_report
+
+    data = build_data(normalized, rule_names)
+    report_md = generate_report(normalized, rule_names, language=language)
+    return report_md, validate_report(report_md, data), data
 
 
 def main() -> int:
@@ -19,8 +37,8 @@ def main() -> int:
 
     from app.normalize import adapters
     from app.normalize.normalize import load_checklist, normalize
-    from app.report.generate import _fallback_report, generate_report
-    from app.report.report_data import allowed_criteria, build_data
+    from app.report.generate import _fallback_report
+    from app.report.report_data import allowed_criteria
     from app.report.validation import CRITERION_PATTERN
     from app.scanners.deterministic import load_env, run_deterministic_scanners
 
@@ -107,12 +125,16 @@ def main() -> int:
         or row["common_check_id"]
         for row in checklist
     }
-    data = build_data(normalized, rule_names)
     report_md = ""
+    report_problems: list[str] = []
+    data: dict = {}
     for attempt in range(1, 5):
-        report_md = generate_report(normalized, rule_names, language=language)
+        report_md, report_problems, data = generate_and_validate_report(
+            normalized, rule_names, language
+        )
         section_count = len(re.findall(r"^## ", report_md, flags=re.MULTILINE))
-        if report_md != _fallback_report() and section_count == 9:
+        fallback = _fallback_report(normalized, rule_names, language)
+        if report_md != fallback and not report_problems and section_count == 9:
             break
         time.sleep(30 * attempt)
     else:
@@ -124,7 +146,7 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report_md, encoding="utf-8")
 
-    problems: list[str] = []
+    problems = report_problems
     for criterion in sorted(set(CRITERION_PATTERN.findall(report_md)) - allowed_criteria(data)):
         problems.append(f"Critere invente : {criterion}")
     if re.search(r"[٠-٩۰-۹]", report_md):

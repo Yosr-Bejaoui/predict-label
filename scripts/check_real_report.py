@@ -50,7 +50,10 @@ def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list
     from app.report.validation import CRITERION_PATTERN
 
     problems: list[str] = []
-    all_checks: list[dict] = data.get("checks", [])
+    all_checks: list[dict] = [
+        *data.get("required_checks", []),
+        *data.get("optional_checks", []),
+    ]
     lowered = report_md.lower()
     data_text = json.dumps(data, ensure_ascii=False, default=str)
 
@@ -93,14 +96,26 @@ def run_checks(report_md: str, data: dict, normalized: NormalizedReport) -> list
     return problems
 
 
+def generate_and_check_report(
+    normalized: NormalizedReport,
+    rule_names: dict[str, str],
+    language: str,
+) -> tuple[str, list[str]]:
+    from app.report.generate import generate_report
+    from app.report.report_data import build_data
+
+    data = build_data(normalized, rule_names)
+    report_md = generate_report(normalized, rule_names, language)
+    return report_md, run_checks(report_md, data, normalized)
+
+
 def main() -> None:
     sys.path.insert(0, str(ROOT_DIR / "api"))
     from dotenv import load_dotenv
 
     load_dotenv(ROOT_DIR / ".env")
-    from app.report.generate import _fallback_report, generate_report
-    from app.report.report_data import build_data
     from app.schemas import NormalizedReport
+
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(2)
@@ -110,16 +125,9 @@ def main() -> None:
 
     normalized = NormalizedReport.model_validate_json(json_path.read_text(encoding="utf-8"))
     rule_names = load_rule_names()
-    data = build_data(normalized, rule_names)
-
-    try:
-        report_md = generate_report(normalized, rule_names, lang)
-    except Exception as exc:  # LLM overloaded (503...) -> fallback
-        print(f"LLM failed ({exc}); using the fallback report.")
-        report_md = _fallback_report()
+    report_md, problems = generate_and_check_report(normalized, rule_names, lang)
 
     # 6. Arabic digits only allowed in Arabic reports
-    problems = run_checks(report_md, data, normalized)
     if lang != "ar" and ARABIC_DIGITS.search(report_md):
         problems.append("Arabic digits found in a non-Arabic report")
 
