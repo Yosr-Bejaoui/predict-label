@@ -33,3 +33,6 @@ Development only: add `?mock=<scenario>` using `progress`, `failed`, `nopdf`,
 
 `src/api/schema.json` and `src/api/types.ts` are generated from
 `api/app/schemas.py`. Run `npm run types` after a schema change.
+
+`src/data/rules.json` is generated from `../data/checklist.csv`. After changing
+the checklist, run `python ../scripts/generate_rules.py` from this directory.

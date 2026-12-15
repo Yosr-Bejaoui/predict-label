@@ -1,4 +1,5 @@
 import csv
+import json
 import re
 from pathlib import Path
 
@@ -11,6 +12,21 @@ def get_checklist_rows() -> list[dict[str, str]]:
     with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         return list(reader)
+
+
+def test_generated_rules_contain_all_78_check_ids() -> None:
+    """Verify generated rule metadata contains every checklist check ID."""
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    rules_path = repo_root / "frontend" / "src" / "data" / "rules.json"
+    rules = json.loads(rules_path.read_text(encoding="utf-8"))
+    checklist_ids = {
+        row["common_check_id"]
+        for row in get_checklist_rows()
+    }
+    generated_ids = {rule["check_id"] for rule in rules}
+
+    assert len(generated_ids) == 78
+    assert generated_ids == checklist_ids
 
 
 def test_checklist_row_count() -> None:
