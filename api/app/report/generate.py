@@ -1,11 +1,7 @@
-"""Phase 6: generate the localized Markdown audit report.
+"""Generate a localized Markdown audit report.
 
-NormalizedReport -> DATA -> cache lookup -> prompt -> LLM -> cache write -> Markdown.
-Later tasks plug into it without changing its signature:
-  - number check + one retry          (wraps _generate_once)
-  - English fallback, never raise     (wraps the whole generation step)
-When the number check lands, cache_set() moves AFTER the check, so that only
-validated reports are cached.
+NormalizedReport -> DATA -> validated cache lookup -> prompt -> LLM -> validation
+-> cache write or deterministic fallback.
 """
 
 from __future__ import annotations
