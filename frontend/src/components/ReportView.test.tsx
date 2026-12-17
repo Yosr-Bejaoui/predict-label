@@ -155,7 +155,7 @@ it('has no accessibility violations for an Arabic right-to-left report', async (
     { language: 'ar', report_text: '# تقرير\n\nنتائج الفحص.' },
   )} />)
 
-  expect(container.querySelector('main')).toHaveAttribute('dir', 'rtl')
+  expect(container.querySelector('article')).toHaveAttribute('dir', 'rtl')
   expect((await axe(container)).violations).toEqual([])
 })
 

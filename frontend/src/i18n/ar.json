@@ -1,0 +1,102 @@
+{
+  "app": {
+    "title": "أداة فحص إمكانية الوصول Predict-Label"
+  },
+  "language": { "label": "اللغة" },
+  "nav": {
+    "skipToMain": "تخطي إلى المحتوى الرئيسي",
+    "languageSelectorLabel": "لغة الواجهة",
+    "footerNote": "Predict-Label — أداة فحص إمكانية الوصول للويب"
+  },
+  "pages": {
+    "submit": {
+      "title": "تحليل موقع ويب — Predict-Label",
+      "heading": "فحص إمكانية الوصول للموقع"
+    },
+    "job": {
+      "title": "فحص إمكانية الوصول — Predict-Label",
+      "heading": "فحص إمكانية الوصول"
+    }
+  },
+  "form": {
+    "urlLabel": "عنوان الموقع الإلكتروني",
+    "urlInvalid": "أدخل عنوانًا كاملاً يبدأ بـ http:// أو https://",
+    "errorSummaryHeading": "يرجى تصحيح الأخطاء التالية",
+    "languageLabel": "لغة التقرير",
+    "submit": "تحليل",
+    "sending": "جارٍ الإرسال…"
+  },
+  "status": {
+    "queued": "في قائمة الانتظار",
+    "crawling": "زيارة صفحاتك",
+    "scanning": "فحص إمكانية الوصول",
+    "generating_report": "كتابة التقرير",
+    "done": "تم",
+    "failed": "فشل"
+  },
+  "progress": {
+    "stepsLabel": "تقدم الفحص",
+    "tryAgain": "حاول مرة أخرى",
+    "timeout": "يستغرق هذا وقتًا طويلاً. يرجى المحاولة مرة أخرى.",
+    "done": "التقرير جاهز"
+  },
+  "report": {
+    "heading": "تقرير إمكانية الوصول",
+    "meta": {
+      "url": "الرابط",
+      "scanDate": "تاريخ الفحص",
+      "pagesScanned": "الصفحات المفحوصة",
+      "reportLanguage": "لغة التقرير"
+    },
+    "pdf": {
+      "download": "تنزيل ملف PDF",
+      "unavailable": "تصدير PDF غير متاح لهذا التقرير."
+    },
+    "summary": {
+      "heading": "ملخص القواعد الإلزامية"
+    },
+    "status": {
+      "fail": "فشل",
+      "needs-review": "يحتاج إلى مراجعة",
+      "pass": "ناجح",
+      "not-applicable": "غير منطبق",
+      "not-checked": "لم يتم الفحص"
+    },
+    "confidence": {
+      "high": "ثقة عالية",
+      "medium": "ثقة متوسطة",
+      "low": "ثقة منخفضة"
+    },
+    "rules": {
+      "heading": "القواعد",
+      "showingCount": "عرض {{visible}} من أصل {{total}} قاعدة"
+    },
+    "filters": {
+      "status": "الحالة",
+      "level": "المستوى",
+      "all": "الكل",
+      "search": "بحث",
+      "requiredOnly": "القواعد الإلزامية فقط"
+    },
+    "table": {
+      "caption": "نتائج فحص إمكانية الوصول WCAG",
+      "rule": "القاعدة",
+      "level": "المستوى",
+      "status": "الحالة",
+      "confidence": "مستوى الثقة"
+    },
+    "details": {
+      "evidence": "الدليل",
+      "noEvidence": "لم يتم تقديم دليل.",
+      "sources": "المصادر",
+      "noSources": "لم يتم تقديم مصادر.",
+      "confidence": "مستوى الثقة"
+    },
+    "empty": "لا توجد قواعد تطابق عوامل التصفية هذه.",
+    "optional": {
+      "summary": "أفضل الممارسات (اختياري، غير محتسب)",
+      "aaaRules": "قواعد AAA"
+    },
+    "generatedHeading": "التقرير المُنشأ"
+  }
+}

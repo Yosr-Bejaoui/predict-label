@@ -1,0 +1,102 @@
+{
+  "app": {
+    "title": "Vérificateur d'accessibilité Predict-Label"
+  },
+  "language": { "label": "Langue" },
+  "nav": {
+    "skipToMain": "Aller au contenu principal",
+    "languageSelectorLabel": "Langue de l'interface",
+    "footerNote": "Predict-Label — Vérificateur d'accessibilité web"
+  },
+  "pages": {
+    "submit": {
+      "title": "Analyser un site web — Predict-Label",
+      "heading": "Vérifier l'accessibilité d'un site web"
+    },
+    "job": {
+      "title": "Analyse d'accessibilité — Predict-Label",
+      "heading": "Analyse d'accessibilité"
+    }
+  },
+  "form": {
+    "urlLabel": "Adresse du site web",
+    "urlInvalid": "Saisissez une adresse complète commençant par http:// ou https://",
+    "errorSummaryHeading": "Veuillez corriger les erreurs suivantes",
+    "languageLabel": "Langue du rapport",
+    "submit": "Analyser",
+    "sending": "Envoi en cours…"
+  },
+  "status": {
+    "queued": "En file d'attente",
+    "crawling": "Visite de vos pages",
+    "scanning": "Vérification de l'accessibilité",
+    "generating_report": "Rédaction du rapport",
+    "done": "Terminé",
+    "failed": "Échec"
+  },
+  "progress": {
+    "stepsLabel": "Progression de l'analyse",
+    "tryAgain": "Réessayer",
+    "timeout": "Cela prend trop de temps. Veuillez réessayer.",
+    "done": "Rapport prêt"
+  },
+  "report": {
+    "heading": "Rapport d'accessibilité",
+    "meta": {
+      "url": "URL",
+      "scanDate": "Date de l'analyse",
+      "pagesScanned": "Pages analysées",
+      "reportLanguage": "Langue du rapport"
+    },
+    "pdf": {
+      "download": "Télécharger le PDF",
+      "unavailable": "L'export PDF n'est pas disponible pour ce rapport."
+    },
+    "summary": {
+      "heading": "Résumé des règles obligatoires"
+    },
+    "status": {
+      "fail": "Échec",
+      "needs-review": "À vérifier",
+      "pass": "Conforme",
+      "not-applicable": "Non applicable",
+      "not-checked": "Non vérifié"
+    },
+    "confidence": {
+      "high": "Confiance élevée",
+      "medium": "Confiance moyenne",
+      "low": "Confiance faible"
+    },
+    "rules": {
+      "heading": "Règles",
+      "showingCount": "Affichage de {{visible}} sur {{total}} règles"
+    },
+    "filters": {
+      "status": "Statut",
+      "level": "Niveau",
+      "all": "Tous",
+      "search": "Rechercher",
+      "requiredOnly": "Règles obligatoires uniquement"
+    },
+    "table": {
+      "caption": "Résultats des vérifications d'accessibilité WCAG",
+      "rule": "Règle",
+      "level": "Niveau",
+      "status": "Statut",
+      "confidence": "Confiance"
+    },
+    "details": {
+      "evidence": "Preuve",
+      "noEvidence": "Aucune preuve fournie.",
+      "sources": "Sources",
+      "noSources": "Aucune source fournie.",
+      "confidence": "Confiance"
+    },
+    "empty": "Aucune règle ne correspond à ces filtres.",
+    "optional": {
+      "summary": "Bonnes pratiques (facultatif, non comptabilisé)",
+      "aaaRules": "Règles AAA"
+    },
+    "generatedHeading": "Rapport généré"
+  }
+}

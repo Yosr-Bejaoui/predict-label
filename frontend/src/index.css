@@ -1,15 +1,31 @@
 @import 'tailwindcss';
 
+:lang(ar),
+[dir='rtl'] {
+  font-family: 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+}
+
 :focus-visible {
   outline: 3px solid #1d4ed8;
   outline-offset: 2px;
 }
 
 .status-fail { color: #b91c1c; }
-.status-needs-review { color: #9a6700; }
+.status-needs-review { color: #854d0e; }
 .status-pass { color: #166534; }
 .status-not-applicable { color: #374151; }
 .status-not-checked { color: #4b5563; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 .markdown-body pre {
   max-width: 100%;
