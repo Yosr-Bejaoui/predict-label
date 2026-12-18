@@ -4,11 +4,9 @@
   "private": true,
   "description": "Deterministic accessibility scanner dependencies",
   "dependencies": {
-    "axe-core": "4.14.0",
-    "fs": "^0.0.1-security",
-    "path": "^0.12.7"
+    "axe-core": "4.14.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12"
+    "@types/node": "^22.20.8"
   }
 }
