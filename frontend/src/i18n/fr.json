@@ -18,6 +18,14 @@
       "heading": "Analyse d'accessibilité"
     }
   },
+  "apiErrors": {
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+    "notFound": "Cette tâche n'existe pas.",
+    "rateLimited": "Trop de requêtes. Veuillez patienter une minute, puis réessayer.",
+    "timeout": "Cela prend trop de temps. Veuillez réessayer.",
+    "invalidUrl": "Cette adresse ne peut pas être analysée. Elle doit correspondre à un site web public.",
+    "other": "Une erreur s’est produite. Veuillez réessayer."
+  },
   "form": {
     "urlLabel": "Adresse du site web",
     "urlInvalid": "Saisissez une adresse complète commençant par http:// ou https://",
@@ -37,7 +45,6 @@
   "progress": {
     "stepsLabel": "Progression de l'analyse",
     "tryAgain": "Réessayer",
-    "timeout": "Cela prend trop de temps. Veuillez réessayer.",
     "done": "Rapport prêt"
   },
   "report": {

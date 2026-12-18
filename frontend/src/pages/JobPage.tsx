@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useJob } from '../hooks/useJob'
 import ProgressView from '../components/ProgressView'
 import ReportView from '../components/ReportView'
+import { getApiErrorTranslationKey } from '../api/client'
 
 export default function JobPage() {
   const { jobId = '' } = useParams()
@@ -33,7 +34,7 @@ export default function JobPage() {
           {t('pages.job.heading')}
         </h1>
         <div role='alert' className='space-y-3'>
-          <p>{error.message}</p>
+          <p>{t(getApiErrorTranslationKey(error))}</p>
           <button type='button' onClick={retry} className='min-h-[44px] rounded border px-4 py-2'>
             {t('progress.tryAgain')}
           </button>
@@ -48,7 +49,7 @@ export default function JobPage() {
           {t('pages.job.heading')}
         </h1>
       )}
-      <ProgressView status={data?.status.status} error={data?.status.error ?? null} timedOut={timedOut} onRetry={retry} />
+      <ProgressView status={data?.status.status} timedOut={timedOut} onRetry={retry} />
       {data?.status.status === 'done' && data.report && <ReportView report={data.report} />}
     </>
   )

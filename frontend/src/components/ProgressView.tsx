@@ -4,12 +4,11 @@ const STEPS = ['queued', 'crawling', 'scanning', 'generating_report', 'done', 'f
 
 type Props = {
   status?: string
-  error: string | null
   timedOut: boolean
   onRetry: () => void
 }
 
-export default function ProgressView({ status, error, timedOut, onRetry }: Props) {
+export default function ProgressView({ status, timedOut, onRetry }: Props) {
   const { t } = useTranslation()
   return (
     <div aria-live='polite' aria-atomic='true' className='mx-auto max-w-md space-y-4 p-6'>
@@ -22,13 +21,13 @@ export default function ProgressView({ status, error, timedOut, onRetry }: Props
       </ol>
       {status === 'failed' && (
         <div>
-          <p>{error}</p>
+          <p>{t('apiErrors.other')}</p>
           <button type='button' onClick={onRetry} className='mt-2 min-h-[44px] rounded border px-4 py-2'>{t('progress.tryAgain')}</button>
         </div>
       )}
       {timedOut && (
         <div>
-          <p>{t('progress.timeout')}</p>
+          <p>{t('apiErrors.timeout')}</p>
           <button type='button' onClick={onRetry} className='mt-2 min-h-[44px] rounded border px-4 py-2'>{t('progress.tryAgain')}</button>
         </div>
       )}

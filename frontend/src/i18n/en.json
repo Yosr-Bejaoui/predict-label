@@ -18,6 +18,14 @@
       "heading": "Accessibility scan"
     }
   },
+  "apiErrors": {
+    "network": "Cannot reach the server. Check your connection.",
+    "notFound": "This job does not exist.",
+    "rateLimited": "Too many requests. Please wait a minute and try again.",
+    "timeout": "This is taking too long. Please try again.",
+    "invalidUrl": "This address cannot be scanned. It must be a public website.",
+    "other": "Something went wrong. Please try again."
+  },
   "form": {
     "urlLabel": "Website address",
     "urlInvalid": "Enter a full address that starts with http:// or https://",
@@ -37,7 +45,6 @@
   "progress": {
     "stepsLabel": "Scan progress",
     "tryAgain": "Try again",
-    "timeout": "This is taking too long. Please try again.",
     "done": "Report ready"
   },
   "report": {

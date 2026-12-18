@@ -76,7 +76,6 @@ describe.each(SUPPORTED_LANGUAGES)('jest-axe accessibility in %s', (lang) => {
       const { container } = await renderWithLanguage(
         <ProgressView
           status={status}
-          error={status === 'failed' ? 'Scan failed' : null}
           timedOut={false}
           onRetry={() => {}}
         />,
@@ -88,7 +87,7 @@ describe.each(SUPPORTED_LANGUAGES)('jest-axe accessibility in %s', (lang) => {
 
   it('ProgressView timedOut state has no violations', async () => {
     const { container } = await renderWithLanguage(
-      <ProgressView status='scanning' error={null} timedOut={true} onRetry={() => {}} />,
+      <ProgressView status='scanning' timedOut={true} onRetry={() => {}} />,
       { lang },
     )
     expect((await axe(container)).violations).toEqual([])

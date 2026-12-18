@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { postAnalyze, type Language } from '../api/client'
+import { getApiErrorTranslationKey, postAnalyze, type Language } from '../api/client'
 import { isSupportedLanguage } from '../i18n'
 
 function isHttpUrl(value: string) {
@@ -79,7 +79,7 @@ export default function SubmitPage() {
                 </a>
               </li>
             )}
-            {mutation.error && <li>{mutation.error.message}</li>}
+            {mutation.error && <li>{t(getApiErrorTranslationKey(mutation.error))}</li>}
           </ul>
         </div>
       )}
