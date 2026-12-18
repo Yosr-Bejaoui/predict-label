@@ -171,20 +171,20 @@ it('renders AAA rules in a collapsed best-practice section', () => {
 })
 
 it('uses the French pass label without claiming compliance', async () => {
-  await i18n.changeLanguage('fr')
   const label = 'Aucun problème détecté'
-  const { container } = render(<ReportView report={report(
-    [check({ status: 'pass' })],
-    { language: 'fr' },
-  )} />)
+  const { container } = await renderWithLanguage(
+    <ReportView report={report(
+      [check({ status: 'pass' })],
+      { language: 'fr' },
+    )} />,
+    { lang: 'fr' },
+  )
 
   expect(screen.getByText(label, { selector: 'dt' })).toBeInTheDocument()
   expect(screen.getByRole('cell', { name: new RegExp(label) })).toBeInTheDocument()
   expect(screen.getByRole('option', { name: label })).toBeInTheDocument()
   expect(label.toLowerCase()).not.toContain('onforme')
   expect((await axe(container)).violations).toEqual([])
-
-  await i18n.changeLanguage('en')
 })
 
 describe.each(SUPPORTED_LANGUAGES)('report limitation note in %s', (lang) => {

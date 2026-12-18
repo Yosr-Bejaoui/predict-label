@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import i18n, { type AppLanguage } from '../i18n'
@@ -12,8 +12,11 @@ type RenderOptions = {
 }
 
 export async function renderWithLanguage(ui: ReactElement, options: RenderOptions = {}) {
-  if (options.lang) {
-    await i18n.changeLanguage(options.lang)
+  const { lang } = options
+  if (lang) {
+    await act(async () => {
+      await i18n.changeLanguage(lang)
+    })
   }
   return render(
     <QueryClientProvider client={makeClient()}>

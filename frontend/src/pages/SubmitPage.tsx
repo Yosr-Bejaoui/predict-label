@@ -39,16 +39,15 @@ export default function SubmitPage() {
   })
 
   useEffect(() => {
-    if (mutation.isError) {
+    if (urlError || mutation.isError) {
       errorSummaryRef.current?.focus()
     }
-  }, [mutation.isError])
+  }, [urlError, mutation.isError])
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!isHttpUrl(url.trim())) {
       setUrlError(t('form.urlInvalid'))
-      requestAnimationFrame(() => errorSummaryRef.current?.focus())
       return
     }
     setUrlError('')

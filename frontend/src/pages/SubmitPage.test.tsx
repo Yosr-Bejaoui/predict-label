@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { http, HttpResponse } from 'msw'
@@ -54,14 +54,20 @@ it('defaults the report language to Arabic and submits the user-selected languag
   await user.click(submitButton)
   await waitFor(() => expect(submittedLanguages).toEqual(['ar', 'en']))
 
-  await i18n.changeLanguage('en')
+  await act(async () => {
+    await i18n.changeLanguage('en')
+  })
 })
 
 it('defaults the report language to English for an unsupported UI language', async () => {
-  await i18n.changeLanguage('de')
+  await act(async () => {
+    await i18n.changeLanguage('de')
+  })
   renderWithProviders(<SubmitPage />)
 
   expect(screen.getByLabelText('Report language')).toHaveValue('en')
 
-  await i18n.changeLanguage('en')
+  await act(async () => {
+    await i18n.changeLanguage('en')
+  })
 })
