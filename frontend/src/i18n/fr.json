@@ -42,6 +42,7 @@
   },
   "report": {
     "heading": "Rapport d'accessibilité",
+    "limitNote": "Les vérifications automatiques ne couvrent qu'une partie des critères WCAG. Ce rapport n'est ni une certification ni un label officiel de conformité ; certaines règles demandent une vérification humaine.",
     "meta": {
       "url": "URL",
       "scanDate": "Date de l'analyse",

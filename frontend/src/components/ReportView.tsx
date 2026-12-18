@@ -125,6 +125,7 @@ export default function ReportView({ report }: { report: Report }) {
     <article lang={report.language} dir={dir} className="mx-auto max-w-6xl p-4 sm:p-6">
       <header className="mb-6">
         <h1 className="text-2xl font-bold">{t('report.heading')}</h1>
+        <p className="mt-2">{t('report.limitNote')}</p>
         <dl className="mt-3 grid gap-2 sm:grid-cols-2">
           <div><dt className="font-semibold">{t('report.meta.url')}</dt><dd className="break-all"><bdi dir="ltr">{normalized.url}</bdi></dd></div>
           <div><dt className="font-semibold">{t('report.meta.scanDate')}</dt><dd>{date}</dd></div>

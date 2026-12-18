@@ -1,9 +1,10 @@
 import { axe } from 'jest-axe'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import i18n from '../i18n'
+import i18n, { SUPPORTED_LANGUAGES } from '../i18n'
 import ReportView, { summarizeRequired } from './ReportView'
 import type { CheckResult, Report } from '../api/types'
+import { renderWithLanguage } from '../test/utils'
 
 const check = (overrides: Partial<CheckResult>): CheckResult => ({
   check_id: 'alt_text',
@@ -184,4 +185,16 @@ it('uses the French pass label without claiming compliance', async () => {
   expect((await axe(container)).violations).toEqual([])
 
   await i18n.changeLanguage('en')
+})
+
+describe.each(SUPPORTED_LANGUAGES)('report limitation note in %s', (lang) => {
+  it('is visible and has no accessibility violations', async () => {
+    const { container } = await renderWithLanguage(
+      <ReportView report={report([check({})], { language: lang })} />,
+      { lang },
+    )
+
+    expect(screen.getByText(i18n.t('report.limitNote'))).toBeVisible()
+    expect((await axe(container)).violations).toEqual([])
+  })
 })
