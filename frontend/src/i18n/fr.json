@@ -58,7 +58,7 @@
     "status": {
       "fail": "Échec",
       "needs-review": "À vérifier",
-      "pass": "Conforme",
+      "pass": "Aucun problème détecté",
       "not-applicable": "Non applicable",
       "not-checked": "Non vérifié"
     },

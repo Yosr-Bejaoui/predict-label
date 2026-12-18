@@ -1,6 +1,7 @@
 import { axe } from 'jest-axe'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18n from '../i18n'
 import ReportView, { summarizeRequired } from './ReportView'
 import type { CheckResult, Report } from '../api/types'
 
@@ -166,4 +167,21 @@ it('renders AAA rules in a collapsed best-practice section', () => {
   const details = screen.getByText('Best practice (optional, not counted)').closest('details')
   expect(details).not.toHaveAttribute('open')
   expect(screen.getByText(/1.2.6/)).toBeInTheDocument()
+})
+
+it('uses the French pass label without claiming compliance', async () => {
+  await i18n.changeLanguage('fr')
+  const label = 'Aucun problème détecté'
+  const { container } = render(<ReportView report={report(
+    [check({ status: 'pass' })],
+    { language: 'fr' },
+  )} />)
+
+  expect(screen.getByText(label, { selector: 'dt' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: new RegExp(label) })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: label })).toBeInTheDocument()
+  expect(label.toLowerCase()).not.toContain('onforme')
+  expect((await axe(container)).violations).toEqual([])
+
+  await i18n.changeLanguage('en')
 })
