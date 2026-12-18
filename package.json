@@ -5,6 +5,8 @@
   "description": "Deterministic accessibility scanner dependencies",
   "dependencies": {
     "axe-core": "4.14.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8"
   }
 }
-

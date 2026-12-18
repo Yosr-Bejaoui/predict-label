@@ -1,0 +1,110 @@
+{
+  "app": {
+    "title": "Vérificateur d'accessibilité Predict-Label"
+  },
+  "language": { "label": "Langue" },
+  "nav": {
+    "skipToMain": "Aller au contenu principal",
+    "languageSelectorLabel": "Langue de l'interface",
+    "footerNote": "Predict-Label — Vérificateur d'accessibilité web"
+  },
+  "pages": {
+    "submit": {
+      "title": "Analyser un site web — Predict-Label",
+      "heading": "Vérifier l'accessibilité d'un site web"
+    },
+    "job": {
+      "title": "Analyse d'accessibilité — Predict-Label",
+      "heading": "Analyse d'accessibilité"
+    }
+  },
+  "apiErrors": {
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+    "notFound": "Cette tâche n'existe pas.",
+    "rateLimited": "Trop de requêtes. Veuillez patienter une minute, puis réessayer.",
+    "timeout": "Cela prend trop de temps. Veuillez réessayer.",
+    "invalidUrl": "Cette adresse ne peut pas être analysée. Elle doit correspondre à un site web public.",
+    "other": "Une erreur s’est produite. Veuillez réessayer."
+  },
+  "form": {
+    "urlLabel": "Adresse du site web",
+    "urlInvalid": "Saisissez une adresse complète commençant par http:// ou https://",
+    "errorSummaryHeading": "Veuillez corriger les erreurs suivantes",
+    "languageLabel": "Langue du rapport",
+    "submit": "Analyser",
+    "sending": "Envoi en cours…"
+  },
+  "status": {
+    "queued": "En file d'attente",
+    "crawling": "Visite de vos pages",
+    "scanning": "Vérification de l'accessibilité",
+    "generating_report": "Rédaction du rapport",
+    "done": "Terminé",
+    "failed": "Échec"
+  },
+  "progress": {
+    "stepsLabel": "Progression de l'analyse",
+    "tryAgain": "Réessayer",
+    "done": "Rapport prêt"
+  },
+  "report": {
+    "heading": "Rapport d'accessibilité",
+    "limitNote": "Les vérifications automatiques ne couvrent qu'une partie des critères WCAG. Ce rapport n'est ni une certification ni un label officiel de conformité ; certaines règles demandent une vérification humaine.",
+    "meta": {
+      "url": "URL",
+      "scanDate": "Date de l'analyse",
+      "pagesScanned": "Pages analysées",
+      "reportLanguage": "Langue du rapport"
+    },
+    "pdf": {
+      "download": "Télécharger le PDF",
+      "unavailable": "L'export PDF n'est pas disponible pour ce rapport."
+    },
+    "summary": {
+      "heading": "Résumé des règles obligatoires"
+    },
+    "status": {
+      "fail": "Échec",
+      "needs-review": "À vérifier",
+      "pass": "Aucun problème détecté",
+      "not-applicable": "Non applicable",
+      "not-checked": "Non vérifié"
+    },
+    "confidence": {
+      "high": "Confiance élevée",
+      "medium": "Confiance moyenne",
+      "low": "Confiance faible"
+    },
+    "rules": {
+      "heading": "Règles",
+      "showingCount": "Affichage de {{visible}} sur {{total}} règles"
+    },
+    "filters": {
+      "status": "Statut",
+      "level": "Niveau",
+      "all": "Tous",
+      "search": "Rechercher",
+      "requiredOnly": "Règles obligatoires uniquement"
+    },
+    "table": {
+      "caption": "Résultats des vérifications d'accessibilité WCAG",
+      "rule": "Règle",
+      "level": "Niveau",
+      "status": "Statut",
+      "confidence": "Confiance"
+    },
+    "details": {
+      "evidence": "Preuve",
+      "noEvidence": "Aucune preuve fournie.",
+      "sources": "Sources",
+      "noSources": "Aucune source fournie.",
+      "confidence": "Confiance"
+    },
+    "empty": "Aucune règle ne correspond à ces filtres.",
+    "optional": {
+      "summary": "Bonnes pratiques (facultatif, non comptabilisé)",
+      "aaaRules": "Règles AAA"
+    },
+    "generatedHeading": "Rapport généré"
+  }
+}

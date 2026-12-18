@@ -1,8 +1,10 @@
 import { axe } from 'jest-axe'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18n, { SUPPORTED_LANGUAGES } from '../i18n'
 import ReportView, { summarizeRequired } from './ReportView'
 import type { CheckResult, Report } from '../api/types'
+import { renderWithLanguage } from '../test/utils'
 
 const check = (overrides: Partial<CheckResult>): CheckResult => ({
   check_id: 'alt_text',
@@ -155,7 +157,7 @@ it('has no accessibility violations for an Arabic right-to-left report', async (
     { language: 'ar', report_text: '# تقرير\n\nنتائج الفحص.' },
   )} />)
 
-  expect(container.querySelector('main')).toHaveAttribute('dir', 'rtl')
+  expect(container.querySelector('article')).toHaveAttribute('dir', 'rtl')
   expect((await axe(container)).violations).toEqual([])
 })
 
@@ -166,4 +168,33 @@ it('renders AAA rules in a collapsed best-practice section', () => {
   const details = screen.getByText('Best practice (optional, not counted)').closest('details')
   expect(details).not.toHaveAttribute('open')
   expect(screen.getByText(/1.2.6/)).toBeInTheDocument()
+})
+
+it('uses the French pass label without claiming compliance', async () => {
+  const label = 'Aucun problème détecté'
+  const { container } = await renderWithLanguage(
+    <ReportView report={report(
+      [check({ status: 'pass' })],
+      { language: 'fr' },
+    )} />,
+    { lang: 'fr' },
+  )
+
+  expect(screen.getByText(label, { selector: 'dt' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: new RegExp(label) })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: label })).toBeInTheDocument()
+  expect(label.toLowerCase()).not.toContain('onforme')
+  expect((await axe(container)).violations).toEqual([])
+})
+
+describe.each(SUPPORTED_LANGUAGES)('report limitation note in %s', (lang) => {
+  it('is visible and has no accessibility violations', async () => {
+    const { container } = await renderWithLanguage(
+      <ReportView report={report([check({})], { language: lang })} />,
+      { lang },
+    )
+
+    expect(screen.getByText(i18n.t('report.limitNote'))).toBeVisible()
+    expect((await axe(container)).violations).toEqual([])
+  })
 })

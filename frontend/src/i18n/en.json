@@ -1,7 +1,35 @@
 {
+  "app": {
+    "title": "Predict-Label Accessibility Checker"
+  },
+  "language": { "label": "Language" },
+  "nav": {
+    "skipToMain": "Skip to main content",
+    "languageSelectorLabel": "Interface language",
+    "footerNote": "Predict-Label — Web Accessibility Checker"
+  },
+  "pages": {
+    "submit": {
+      "title": "Analyze a website — Predict-Label",
+      "heading": "Check website accessibility"
+    },
+    "job": {
+      "title": "Accessibility scan — Predict-Label",
+      "heading": "Accessibility scan"
+    }
+  },
+  "apiErrors": {
+    "network": "Cannot reach the server. Check your connection.",
+    "notFound": "This job does not exist.",
+    "rateLimited": "Too many requests. Please wait a minute and try again.",
+    "timeout": "This is taking too long. Please try again.",
+    "invalidUrl": "This address cannot be scanned. It must be a public website.",
+    "other": "Something went wrong. Please try again."
+  },
   "form": {
     "urlLabel": "Website address",
     "urlInvalid": "Enter a full address that starts with http:// or https://",
+    "errorSummaryHeading": "Please fix the following errors",
     "languageLabel": "Report language",
     "submit": "Analyze",
     "sending": "Sending…"
@@ -15,8 +43,68 @@
     "failed": "Failed"
   },
   "progress": {
+    "stepsLabel": "Scan progress",
     "tryAgain": "Try again",
-    "timeout": "This is taking too long. Please try again.",
     "done": "Report ready"
+  },
+  "report": {
+    "heading": "Accessibility report",
+    "limitNote": "Automated checks cover only part of WCAG. This report is not an official certification or compliance label, and some rules need a human check.",
+    "meta": {
+      "url": "URL",
+      "scanDate": "Scan date",
+      "pagesScanned": "Pages scanned",
+      "reportLanguage": "Report language"
+    },
+    "pdf": {
+      "download": "Download PDF",
+      "unavailable": "PDF export is unavailable for this report."
+    },
+    "summary": {
+      "heading": "Required rules summary"
+    },
+    "status": {
+      "fail": "Fail",
+      "needs-review": "Needs review",
+      "pass": "Pass",
+      "not-applicable": "Not applicable",
+      "not-checked": "Not checked"
+    },
+    "confidence": {
+      "high": "High confidence",
+      "medium": "Medium confidence",
+      "low": "Low confidence"
+    },
+    "rules": {
+      "heading": "Rules",
+      "showingCount": "Showing {{visible}} of {{total}} rules"
+    },
+    "filters": {
+      "status": "Status",
+      "level": "Level",
+      "all": "All",
+      "search": "Search",
+      "requiredOnly": "Required rules only"
+    },
+    "table": {
+      "caption": "WCAG accessibility check results",
+      "rule": "Rule",
+      "level": "Level",
+      "status": "Status",
+      "confidence": "Confidence"
+    },
+    "details": {
+      "evidence": "Evidence",
+      "noEvidence": "No evidence provided.",
+      "sources": "Sources",
+      "noSources": "No sources provided.",
+      "confidence": "Confidence"
+    },
+    "empty": "No rules match these filters.",
+    "optional": {
+      "summary": "Best practice (optional, not counted)",
+      "aaaRules": "AAA rules"
+    },
+    "generatedHeading": "Generated report"
   }
 }
