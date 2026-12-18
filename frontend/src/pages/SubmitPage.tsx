@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { postAnalyze, type Language } from '../api/client'
+import { isSupportedLanguage } from '../i18n'
 
 function isHttpUrl(value: string) {
   try {
@@ -14,7 +15,7 @@ function isHttpUrl(value: string) {
 }
 
 export default function SubmitPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const errorSummaryRef = useRef<HTMLDivElement>(null)
@@ -27,7 +28,9 @@ export default function SubmitPage() {
     headingRef.current?.focus()
   }, [])
   const [url, setUrl] = useState('')
-  const [language, setLanguage] = useState<Language>('en')
+  const [language, setLanguage] = useState<Language>(() =>
+    isSupportedLanguage(i18n.language) ? i18n.language : 'en',
+  )
   const [urlError, setUrlError] = useState('')
 
   const mutation = useMutation({
