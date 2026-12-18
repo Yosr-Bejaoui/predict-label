@@ -24,6 +24,13 @@ Note: These counts cover required rules (Levels A and AA) only.
   - Confidence: 95%
   - Practical fix: Add descriptive `alt` attributes to all `<img>` elements that convey meaning, or empty `alt=""` attributes if the images are purely decorative.
 
+Example fix:
+
+```html
+<img src="logo.png" alt="Company logo">
+<div role="dialog" aria-modal="true" aria-label="Cookies">...</div>
+```
+
 ## 5. Failures (Level AA)
 - WCAG Criterion: 1.4.3
   - Rule name: Minimum contrast
