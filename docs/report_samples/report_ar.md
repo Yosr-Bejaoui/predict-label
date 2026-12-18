@@ -24,6 +24,12 @@
 - نسبة الثقة: 95%
 - الإصلاح العملي: إضافة سمة البديل (alt attribute) وصفية لكل عنصر صورة يفتقر إليها.
 
+مثال على الإصلاح:
+
+```html
+<img src="logo.png" alt="Company logo">
+<div role="dialog" aria-modal="true" aria-label="Cookies">...</div>
+```
 ## 5. الإخفاقات (المستوى AA)
 - معيار WCAG: 1.4.3
 - اسم القاعدة: Minimum contrast

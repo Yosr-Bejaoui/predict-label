@@ -26,6 +26,13 @@ Ces comptes couvrent les règles requises (Niveaux A et AA) uniquement.
   - **Confiance** : 95 %
   - **Correction pratique** : Ajouter un attribut alt descriptif à chaque élément `<img>` concerné sur la page d'accueil.
 
+Exemple de correction :
+
+```html
+<img src="logo.png" alt="Logo de la société">
+<div role="dialog" aria-modal="true" aria-label="Cookies">...</div>
+```
+
 ## 5. Échecs (Niveau AA)
 - **Critère WCAG 1.4.3** : Minimum contrast
   - **Preuve** : Body text #999 on #fff has a contrast ratio of 2.8:1 (minimum 4.5:1).
