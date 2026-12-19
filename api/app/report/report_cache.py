@@ -18,6 +18,8 @@ import logging
 import os
 from pathlib import Path
 
+from app.config import REPO_ROOT
+
 from .. import llm  # adapt: wherever llm.py lives
 from .prompts import PROMPT_VERSION
 
@@ -33,8 +35,7 @@ def cache_dir() -> Path:
     override = os.environ.get("REPORT_CACHE_DIR")
     if override:
         return Path(override)
-    # this file is <repo>/api/app/report/report_cache.py -> parents[3] is <repo>
-    return Path(__file__).resolve().parents[3] / ".cache" / "reports"
+    return REPO_ROOT / ".cache" / "reports"
 
 
 def cache_key(data: dict, language: str, model: str | None = None) -> str:

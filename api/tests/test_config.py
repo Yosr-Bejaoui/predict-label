@@ -4,7 +4,12 @@ import logging
 
 from starlette.testclient import TestClient
 
-from app.config import get_cors_origins, get_analyze_rate_limit, get_max_active_jobs
+from app.config import (
+    find_project_root,
+    get_analyze_rate_limit,
+    get_cors_origins,
+    get_max_active_jobs,
+)
 from app.main import create_app
 
 
@@ -50,6 +55,13 @@ def test_max_active_jobs_garbage(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING):
         assert get_max_active_jobs() == 3
     assert "not a positive int" in caplog.text
+
+
+def test_find_project_root_from_packaged_layout(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "checklist.csv").write_text("common_check_id\n", encoding="utf-8")
+
+    assert find_project_root(tmp_path / "app" / "config.py") == tmp_path
 
 
 # ── health endpoint ───────────────────────────────────────────

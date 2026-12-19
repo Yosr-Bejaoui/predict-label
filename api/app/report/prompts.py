@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "4"
 
 SUPPORTED_LANGUAGES = ("en", "fr", "ar")
 LANGUAGE_NAMES = {"en": "English", "fr": "French", "ar": "Arabic"}
@@ -20,9 +20,9 @@ LANGUAGE_NAMES = {"en": "English", "fr": "French", "ar": "Arabic"}
 SECTIONS = (
     "Overview",
     "Executive summary",
-    "Results at a glance",
-    "Critical failures (Level A)",
-    "Failures (Level AA)",
+    "Required results at a glance",
+    "Level A failures",
+    "Level AA failures",
     "Items needing human review",
     "Not checked and not applicable",
     "Optional rules (Level AAA)",
@@ -56,13 +56,13 @@ scan is (automated, not a full manual audit).
 ## 2. Executive summary
 Three to five sentences for a non-technical reader: overall picture, the most
 important problems, and what is uncertain.
-## 3. Results at a glance
+## 3. Required results at a glance
 A Markdown table of the five statuses with the numbers from DATA.counts
 (pass, fail, needs-review, not-applicable, not-checked). Say that these counts
 cover required rules (Levels A and AA) only.
-## 4. Critical failures (Level A)
+## 4. Level A failures
 Every required check with status "fail" and level "A".
-## 5. Failures (Level AA)
+## 5. Level AA failures
 Every required check with status "fail" and level "AA".
 ## 6. Items needing human review
 Every check with status "needs-review": say why the tools were unsure and
@@ -70,18 +70,26 @@ what a person should look at.
 ## 7. Not checked and not applicable
 Required checks with status "not-checked" (no tool covers them, a person must
 verify them) and "not-applicable" (nothing on the page triggers the rule).
-Keep these two groups clearly separate. Never present them as passed.
+Keep these two groups clearly separate. Never present them as passed. Explain
+the counts and that the full criterion list is in the detailed results; do not
+repeat every criterion name here.
 ## 8. Optional rules (Level AAA)
-Checks in optional_checks. State that they are not required for compliance and
-are not included in the counts.
+Summarize status counts for optional_checks. Detail only optional failures or
+items needing review. State that Level AAA rules are optional and excluded
+from the required-rule counts; refer to the detailed results for the full list.
 ## 9. Recommended next steps
 A short prioritised list: Level A failures first, then Level AA, then human
 review, then manual checks.
 
 For sections 4 to 6, give each check: the WCAG criterion number, the rule
 name, the evidence (quoted or paraphrased), the confidence as a percentage,
-and a practical fix that follows from the rule and the evidence. If a section
-has no items, keep its heading and write one sentence saying there are none.
+what the finding means for users, and a practical fix that follows from the
+rule and evidence. Keep evidence concise: summarize the issue, do not paste
+long tool output, repeated URLs, or selector paths. Do not write bare lists of
+criterion names. Level A and AA
+are conformance levels, not severity labels; do not call Level A failures
+"critical". If a section has no items, keep its heading and write one sentence
+saying there are none.
 
 # Rules
 1. Use only facts in DATA. Never invent findings, pages, elements, selectors,
@@ -102,7 +110,9 @@ has no items, keep its heading and write one sentence saying there are none.
    needs-review; do not make up any for other statuses.
 6. Keep terms like WCAG, Level A, Level AA and Level AAA recognisable. Rule
    names may be translated.
-7. Be concise and concrete. No marketing language, no legal advice.
+7. State clearly that the report is automated, not a human-authored audit or
+   certification.
+8. Be concise and concrete. No marketing language, no legal advice.
 """
 
 

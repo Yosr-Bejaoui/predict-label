@@ -2,7 +2,7 @@
 
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -77,7 +77,7 @@ def create_app(steps=None, store=None) -> FastAPI:
         job_store: JobStore = request.app.state.store
         pipeline_steps: PipelineSteps = request.app.state.steps
 
-        job_id = job_store.try_create(get_max_active_jobs())
+        job_id = job_store.try_create(get_max_active_jobs(), str(body.url))
         if job_id is None:
             return JSONResponse(
                 status_code=429,
@@ -93,6 +93,27 @@ def create_app(steps=None, store=None) -> FastAPI:
             run_job, job_id, str(body.url), body.language, job_store, pipeline_steps,
         )
         return {"job_id": job_id}
+
+    @application.get("/result/{job_id}/report.pdf")
+    def get_report_pdf(job_id: str, request: Request):
+        job_store: JobStore = request.app.state.store
+        result = job_store.get(job_id)
+        if result is None:
+            return JSONResponse(status_code=404, content={"detail": "Job not found"})
+        if result.report is None:
+            return JSONResponse(
+                status_code=409,
+                content={"detail": "Report is not available until the analysis is complete."},
+            )
+
+        from app.report.pdf import render_report_pdf
+
+        pdf = render_report_pdf(result.report.report_text, result.report.language)
+        return Response(
+            content=pdf,
+            media_type="application/pdf",
+            headers={"Content-Disposition": 'attachment; filename="accessibility-report.pdf"'},
+        )
 
     @application.get("/result/{job_id}", response_model=JobResult)
     def get_result(job_id: str, request: Request):

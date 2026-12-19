@@ -6,7 +6,7 @@ Site URL: https://example.com | Scan date: 2026-11-01T12:05:00+00:00 | Number of
 ## 2. Executive summary
 This automated accessibility scan evaluated 4 pages of the website against required WCAG rules. The scan found 2 failures and 1 item requiring human review, alongside 1 passing check, 1 not-applicable check, and 1 unchecked rule. The most important problems involve missing alternative text for images and insufficient color contrast for body text. Some items remain uncertain and require human verification because automated tools could not definitively determine compliance.
 
-## 3. Results at a glance
+## 3. Required results at a glance
 | Status | Count |
 | :--- | :--- |
 | Pass | 1 |
@@ -17,14 +17,14 @@ This automated accessibility scan evaluated 4 pages of the website against requi
 
 Note: These counts cover required rules (Levels A and AA) only.
 
-## 4. Critical failures (Level A)
+## 4. Level A failures
 - WCAG Criterion: 1.1.1
   - Rule name: Non-text content has a text alternative
   - Evidence: 3 <img> elements have no alt attribute on the homepage.
   - Confidence: 95%
   - Practical fix: Add descriptive `alt` attributes to all `<img>` elements that convey meaning, or empty `alt=""` attributes if the images are purely decorative.
 
-## 5. Failures (Level AA)
+## 5. Level AA failures
 - WCAG Criterion: 1.4.3
   - Rule name: Minimum contrast
   - Evidence: Body text #999 on #fff has a contrast ratio of 2.8:1 (minimum 4.5:1).

@@ -18,6 +18,7 @@ from app.scanners.deterministic import (
     _validate_url,
     inject_axe_core,
     load_wave_mapping,
+    _lighthouse_command,
     run_deterministic_scanners,
     run_lighthouse,
     run_wave,
@@ -74,7 +75,8 @@ def test_load_wave_mapping_and_checklist_consistency():
 
 
 # 8a: axe finds the missing-alt violation in raw JSON
-def test_axe_finds_missing_alt_violation(local_page_url):
+def test_axe_finds_missing_alt_violation(local_page_url, monkeypatch):
+    monkeypatch.setattr("app.crawler.crawler.is_public_url", lambda url: True)
     raw_results, duration = inject_axe_core(local_page_url)
     assert isinstance(raw_results, dict)
     assert duration > 0.0
@@ -86,6 +88,7 @@ def test_axe_finds_missing_alt_violation(local_page_url):
 # 8b: Lighthouse with subprocess mocked: ok, timeout, CLI missing
 def test_lighthouse_mocked_ok(tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/local/bin/lighthouse")
+    monkeypatch.setattr("app.scanners.deterministic.validate_public_url", lambda url: url)
 
     def mock_subprocess_run(cmd, *args, **kwargs):
         # cmd contains --output-path=<out>
@@ -106,6 +109,7 @@ def test_lighthouse_mocked_ok(tmp_path, monkeypatch):
 
 def test_lighthouse_mocked_timeout(tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/local/bin/lighthouse")
+    monkeypatch.setattr("app.scanners.deterministic.validate_public_url", lambda url: url)
 
     def mock_subprocess_timeout(cmd, *args, **kwargs):
         raise subprocess.TimeoutExpired(cmd=cmd, timeout=180)
@@ -117,11 +121,35 @@ def test_lighthouse_mocked_timeout(tmp_path, monkeypatch):
 
 def test_lighthouse_mocked_cli_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda cmd: None)
-    with pytest.raises(RuntimeError, match="lighthouse not found in PATH"):
+    monkeypatch.setattr("app.scanners.deterministic.validate_public_url", lambda url: url)
+    monkeypatch.setattr(
+        "app.scanners.deterministic.LIGHTHOUSE_CLI_PATH",
+        tmp_path / "missing.js",
+    )
+    with pytest.raises(RuntimeError, match="Lighthouse is unavailable"):
         run_lighthouse("http://127.0.0.1:8000/", tmp_path)
 
 
+def test_lighthouse_uses_project_install_when_not_on_path(tmp_path, monkeypatch):
+    cli = tmp_path / "lighthouse" / "cli" / "index.js"
+    cli.parent.mkdir(parents=True)
+    cli.write_text("", encoding="utf-8")
+    monkeypatch.setattr("app.scanners.deterministic.LIGHTHOUSE_CLI_PATH", cli)
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda command: "node.exe" if command == "node" else None,
+    )
+
+    assert _lighthouse_command() == ["node.exe", str(cli)]
+
+
 # 8c: WAVE with HTTP mocked: ok, HTTP error, no API key -> "skipped"
+def test_lighthouse_rejects_private_targets(tmp_path):
+    with pytest.raises(ValueError, match="non-public IP"):
+        run_lighthouse("http://127.0.0.1/", tmp_path)
+
+
 def test_wave_mocked_ok(monkeypatch):
     mock_response_data = {
         "status": {"success": True, "httpstatuscode": 200},
@@ -212,6 +240,8 @@ def test_wave_scope_parameter(monkeypatch):
 def test_one_tool_failing_does_not_stop_others(local_page_url, monkeypatch):
     # Lighthouse fails (missing CLI)
     monkeypatch.setattr(shutil, "which", lambda cmd: None)
+    monkeypatch.setattr("app.crawler.crawler.is_public_url", lambda url: True)
+    monkeypatch.setattr("app.scanners.deterministic.validate_public_url", lambda url: url)
 
     # Wave succeeds with mock
     mock_wave = {
@@ -246,7 +276,7 @@ def test_one_tool_failing_does_not_stop_others(local_page_url, monkeypatch):
     assert res["axe"]["raw"] is not None
     # lighthouse failed without stopping the rest
     assert res["lighthouse"]["status"] == "error"
-    assert "lighthouse not found in PATH" in res["lighthouse"]["error"]
+    assert "Lighthouse is unavailable" in res["lighthouse"]["error"]
     # wave succeeded
     assert res["wave"]["status"] == "ok"
     assert res["wave"]["raw"] == mock_wave

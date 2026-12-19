@@ -6,7 +6,8 @@
   "nav": {
     "skipToMain": "Aller au contenu principal",
     "languageSelectorLabel": "Langue de l'interface",
-    "footerNote": "Predict-Label — Vérificateur d'accessibilité web"
+    "footerNote": "Predict-Label — Vérificateur d'accessibilité web",
+    "footerStatus": "Pour un web plus accessible"
   },
   "pages": {
     "submit": {
@@ -27,12 +28,25 @@
     "other": "Une erreur s’est produite. Veuillez réessayer."
   },
   "form": {
+    "eyebrow": "ANALYSE D'ACCESSIBILITÉ",
+    "headingAccent": "en toute clarté.",
+    "intro": "Comprenez le niveau d'accessibilité de votre site et découvrez des pistes concrètes pour l'améliorer pour tout le monde.",
+    "benefitsLabel": "Ce que comprend l'analyse",
+    "benefitOne": "Évaluation fondée sur les critères WCAG",
+    "benefitTwo": "Constats clairs et éléments à l'appui",
+    "benefitThree": "Pistes d'action pour vos prochaines étapes",
+    "disclaimer": "Les contrôles automatisés sont un bon point de départ, mais ne remplacent pas une expertise humaine et ne certifient pas la conformité.",
+    "cardTitle": "Lancer une analyse d'accessibilité",
+    "cardDescription": "Saisissez un site web public pour commencer.",
     "urlLabel": "Adresse du site web",
+    "urlHint": "Saisissez l'adresse complète, par exemple https://example.com.",
     "urlInvalid": "Saisissez une adresse complète commençant par http:// ou https://",
     "errorSummaryHeading": "Veuillez corriger les erreurs suivantes",
     "languageLabel": "Langue du rapport",
+    "languageHint": "Choisissez la langue de votre rapport.",
     "submit": "Analyser",
-    "sending": "Envoi en cours…"
+    "sending": "Envoi en cours…",
+    "privacyNote": "Aucun compte requis. L'analyse démarre immédiatement."
   },
   "status": {
     "queued": "En file d'attente",
@@ -45,7 +59,26 @@
   "progress": {
     "stepsLabel": "Progression de l'analyse",
     "tryAgain": "Réessayer",
-    "done": "Rapport prêt"
+    "done": "Rapport prêt",
+    "liveEyebrow": "ANALYSE EN COURS",
+    "failedEyebrow": "ANALYSE INTERROMPUE",
+    "stageCount": "ÉTAPE {{current}} SUR {{total}}",
+    "failedDescription": "L'analyse n'a pas pu aboutir. Vous pouvez en lancer une nouvelle quand vous le souhaitez.",
+    "stageHeading": {
+      "queued": "Votre analyse est en attente",
+      "crawling": "Exploration de votre site",
+      "scanning": "Vérification de l'accessibilité",
+      "generating_report": "Préparation des résultats",
+      "done": "Votre rapport est prêt",
+      "failed": "L'analyse n'a pas pu aboutir"
+    },
+    "stageCopy": {
+      "queued": "Votre demande est en attente. L'analyse commencera dès qu'un créneau sera disponible.",
+      "crawling": "Nous parcourons les pages publiques de votre site pour préparer les vérifications.",
+      "scanning": "Nous vérifions l'accessibilité de vos pages et recueillons les éléments pertinents.",
+      "generating_report": "Nous organisons les résultats dans un rapport clair avec des pistes concrètes.",
+      "done": "Votre rapport d'accessibilité est prêt ci-dessous."
+    }
   },
   "report": {
     "heading": "Rapport d'accessibilité",

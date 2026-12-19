@@ -34,7 +34,7 @@ export default function LanguageSelector() {
 
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor="ui-lang" className="text-sm font-medium">
+      <label htmlFor="ui-lang" className="sr-only">
         {t('nav.languageSelectorLabel')}
       </label>
       <select

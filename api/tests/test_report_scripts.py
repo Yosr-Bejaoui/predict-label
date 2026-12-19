@@ -11,11 +11,11 @@ VALID_REPORT = """# Accessibility Audit Report
 This is an automated scan.
 ## 2. Executive summary
 Some items need human review.
-## 3. Results at a glance
+## 3. Required results at a glance
 Counts cover required rules.
-## 4. Critical failures (Level A)
+## 4. Level A failures
 - 1.1.1
-## 5. Failures (Level AA)
+## 5. Level AA failures
 - 1.4.3
 ## 6. Items needing human review
 - 2.1.2 requires a human review.

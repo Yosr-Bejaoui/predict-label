@@ -25,6 +25,7 @@ class JobStore:
         with self._lock:
             self._jobs[job_id] = {
                 "job_id": job_id,
+                "url": None,
                 "status": "queued",
                 "created_at": now,
                 "error": None,
@@ -32,7 +33,7 @@ class JobStore:
             }
         return job_id
 
-    def try_create(self, max_active: int) -> str | None:
+    def try_create(self, max_active: int, url: str | None = None) -> str | None:
         """Create a job only if the active count is below *max_active*.
 
         Active = not in a terminal state (done / failed).
@@ -49,6 +50,7 @@ class JobStore:
                 return None
             self._jobs[job_id] = {
                 "job_id": job_id,
+                "url": url,
                 "status": "queued",
                 "created_at": now,
                 "error": None,

@@ -68,8 +68,8 @@ class TrackingStore(JobStore):
         self.transitions[job_id] = ["queued"]
         return job_id
 
-    def try_create(self, max_active: int) -> str | None:
-        job_id = super().try_create(max_active)
+    def try_create(self, max_active: int, url: str | None = None) -> str | None:
+        job_id = super().try_create(max_active, url)
         if job_id is not None:
             self.transitions[job_id] = ["queued"]
         return job_id

@@ -180,7 +180,9 @@ def test_connection_refused_gives_crawl_failed():
 
 
 def test_http_403_is_a_failure(base_url):
-    assert crawl(base_url + "/status/403")[0].status == CrawlStatus.CRAWL_FAILED
+    snapshot = crawl(base_url + "/status/403")[0]
+    assert snapshot.status == CrawlStatus.CRAWL_FAILED
+    assert snapshot.error == "HTTP 403: the target site denied the crawler request"
 
 
 def test_http_404_is_a_failure(base_url):

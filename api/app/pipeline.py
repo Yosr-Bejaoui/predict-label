@@ -2,12 +2,18 @@
 
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.config import SCREENSHOTS_ROOT
+from app.config import CHECKLIST_PATH, MAPPING_PATH, SCREENSHOTS_ROOT
 from app.crawler.crawler import CrawlStatus, PageSnapshot, crawl
 from app.jobs import JobStore
+from app.normalize.adapters import load_mapping
+from app.normalize.normalize import load_checklist, normalize
+from app.report.generate import build_report
+from app.scanners.deterministic import run_deterministic_scanners
+from app.scanners.runner import run_agent_scanners
 from app.schemas import NormalizedReport, Report
 
 logger = logging.getLogger(__name__)
@@ -17,18 +23,41 @@ def _default_crawl(url: str, screenshots_dir: Path) -> list[PageSnapshot]:
     return crawl(url, screenshots_dir=screenshots_dir)
 
 
-def _not_wired_scan(snapshots: list[PageSnapshot]) -> dict[str, Any]:
-    raise NotImplementedError("scan not wired yet")
+def _default_scan(snapshots: list[PageSnapshot]) -> dict[str, Any]:
+    results_by_page = {
+        snapshot.url: run_deterministic_scanners(
+            snapshot,
+            is_homepage=index == 0,
+        )
+        for index, snapshot in enumerate(snapshots)
+    }
+    return {
+        "raw_deterministic": build_raw_deterministic(results_by_page),
+        "agent_findings": run_agent_scanners(snapshots),
+    }
 
 
-def _not_wired_normalize(
+def _default_normalize(
     url: str, snapshots: list[PageSnapshot], scan_output: dict[str, Any],
 ) -> NormalizedReport:
-    raise NotImplementedError("normalize not wired yet")
+    return normalize(
+        url=url,
+        scanned_at=datetime.now(timezone.utc),
+        pages_scanned=len(snapshots),
+        raw_deterministic=scan_output["raw_deterministic"],
+        agent_findings=scan_output["agent_findings"],
+        checklist=load_checklist(CHECKLIST_PATH),
+        mapping=load_mapping(MAPPING_PATH),
+    )
 
 
-def _not_wired_write_report(normalized: NormalizedReport, language: str) -> Report:
-    raise NotImplementedError("write_report not wired yet")
+def _default_write_report(normalized: NormalizedReport, language: str) -> Report:
+    checklist = load_checklist(CHECKLIST_PATH)
+    rule_names = {
+        row["common_check_id"]: row["wcag_name"]
+        for row in checklist
+    }
+    return build_report(normalized, rule_names, language)
 
 
 @dataclass
@@ -36,9 +65,9 @@ class PipelineSteps:
     """The four callables that make up the analysis pipeline."""
 
     crawl: Any = field(default_factory=lambda: _default_crawl)
-    scan: Any = field(default_factory=lambda: _not_wired_scan)
-    normalize: Any = field(default_factory=lambda: _not_wired_normalize)
-    write_report: Any = field(default_factory=lambda: _not_wired_write_report)
+    scan: Any = field(default_factory=lambda: _default_scan)
+    normalize: Any = field(default_factory=lambda: _default_normalize)
+    write_report: Any = field(default_factory=lambda: _default_write_report)
 
 
 def build_raw_deterministic(
@@ -57,16 +86,6 @@ def build_raw_deterministic(
             if entry.get("status") == "ok" and entry.get("raw") is not None:
                 by_tool.setdefault(tool, {})[page_url] = entry["raw"]
     return by_tool
-
-
-# ── Step name mapping for error messages ─────────────────────
-
-_STEP_NAMES = {
-    "crawl": "crawl",
-    "scan": "scan",
-    "normalize": "normalize",
-    "write_report": "write_report",
-}
 
 
 def run_job(

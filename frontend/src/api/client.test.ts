@@ -4,10 +4,17 @@ import { server } from '../mocks/server'
 import {
   ApiError,
   getApiErrorTranslationKey,
+  getReportPdfUrl,
   getResult,
   postAnalyze,
   type ApiErrorKind,
 } from './client'
+
+it('builds a PDF download URL for a job id', () => {
+  expect(getReportPdfUrl('job id/with spaces')).toMatch(
+    /\/result\/job%20id%2Fwith%20spaces\/report\.pdf$/,
+  )
+})
 
 const failWith = (status: number) =>
   server.use(http.get('*/result/:id', () => HttpResponse.json({ detail: 'x' }, { status })))

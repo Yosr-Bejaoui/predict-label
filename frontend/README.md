@@ -10,6 +10,18 @@ the generated accessibility report.
 
 ## Run locally
 
+Start the API and PostgreSQL from the repository root:
+
+```sh
+docker compose up --build
+```
+
+To enable Gemini or WAVE, copy the root `.env.example` to `.env` and set
+`GEMINI_API_KEY` and/or `WAVE_API_KEY`. Both integrations are optional; the
+report generator provides a deterministic fallback when Gemini is unavailable.
+
+Then start the frontend from this directory:
+
 ```sh
 npm ci
 npm run dev
@@ -18,6 +30,9 @@ npm run dev
 Vite proxies `/api` to `http://localhost:8000`, removing `/api` before
 forwarding. `.env.example` sets `VITE_API_URL=/api`; set it to a full API origin
 if proxying is not used.
+
+The standalone crawler utility is not needed by the API. To run it manually:
+`docker compose --profile tools run --rm crawler python -m app.crawler https://example.com`.
 
 ## Mock mode
 
