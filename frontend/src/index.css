@@ -1397,16 +1397,38 @@ select {
   line-height: 1.65;
 }
 
-.report-detail-content p {
+.report-detail-meta p,
+.report-detail-content > .report-evidence {
   display: grid;
   gap: 0.2rem;
   margin: 0;
 }
 
-.report-detail-content strong {
+.report-detail-meta p > strong,
+.report-detail-content > .report-evidence > strong {
   color: #334d4d;
   font-size: 0.66rem;
   font-weight: 750;
+}
+
+.report-evidence-markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-evidence-markdown > :first-child {
+  margin-top: 0;
+}
+
+.report-evidence-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.report-evidence-markdown h2,
+.report-evidence-markdown h3,
+.report-evidence-markdown h4 {
+  margin: 0.45rem 0 0.2rem;
+  font-size: 0.78rem;
 }
 
 .report-detail-meta {

@@ -153,10 +153,13 @@ it('blocks untrusted Markdown images and unsafe link protocols', () => {
   expect(okLink).toHaveAttribute('rel', 'noopener noreferrer')
 })
 
-it('renders page URLs and evidence as plain text', async () => {
+it('renders page URLs as text and evidence Markdown safely', async () => {
   const rawHtml = '<img src=x onerror=alert(1)>'
   const user = userEvent.setup()
-  const maliciousReport = report([check({ status: 'fail', evidence: rawHtml })])
+  const maliciousReport = report([check({
+    status: 'fail',
+    evidence: `# 1.4.3Contrast (Minimum)\n\n**Preuve**axe-core: ${rawHtml}`,
+  })])
   maliciousReport.normalized.url = rawHtml
 
   const { container } = render(<ReportView report={maliciousReport} />)
@@ -164,6 +167,8 @@ it('renders page URLs and evidence as plain text', async () => {
 
   expect(container.querySelector('img')).not.toBeInTheDocument()
   expect(container.textContent).toContain(rawHtml)
+  expect(screen.getByRole('heading', { name: '1.4.3Contrast (Minimum)' })).toBeInTheDocument()
+  expect(screen.getByText('Preuve')).toHaveProperty('tagName', 'STRONG')
 })
 
 it('has no accessibility violations for fail rows, collapsed or expanded', async () => {

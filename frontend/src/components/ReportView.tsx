@@ -247,7 +247,22 @@ export default function ReportView({ report, pdfDownloadUrl }: Props) {
                   >
                     <td colSpan={4}>
                       <div className="report-detail-content">
-                        <p className="report-evidence"><strong>{t('report.details.evidence')}</strong><span className="break-words whitespace-pre-wrap">{check.evidence ? <span dir="auto">{check.evidence}</span> : t('report.details.noEvidence')}</span></p>
+                        <div className="report-evidence">
+                          <strong>{t('report.details.evidence')}</strong>
+                          {check.evidence ? (
+                            <div className="markdown-body report-evidence-markdown" dir="auto">
+                              <ReactMarkdown
+                                components={markdownComponents}
+                                remarkPlugins={[remarkGfm]}
+                                urlTransform={transformMarkdownUrl}
+                              >
+                                {check.evidence}
+                              </ReactMarkdown>
+                            </div>
+                          ) : (
+                            <span>{t('report.details.noEvidence')}</span>
+                          )}
+                        </div>
                         <div className="report-detail-meta">
                           <p><strong>{t('report.details.sources')}</strong><span>{check.sources?.length ? <bdi dir="ltr">{check.sources.join(', ')}</bdi> : t('report.details.noSources')}</span></p>
                           <p><strong>{t('report.details.confidence')}</strong><span>{confLabel}</span></p>
