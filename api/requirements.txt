@@ -4,6 +4,7 @@ slowapi==0.1.10
 pydantic>=2
 beautifulsoup4==4.14.2
 playwright
+markdown-it-py==3.0.0
 pandas
 sqlalchemy==2.0.49
 alembic==1.18.5
