@@ -1,9 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import ProgressView from './ProgressView'
 
-it('shows a translated generic error and a Try again button when failed', () => {
-  render(<ProgressView status='failed' timedOut={false} onRetry={() => {}} />)
+it('shows the generic and backend error messages with a Try again button when failed', () => {
+  render(
+    <ProgressView
+      status='failed'
+      error='Scan failed (RuntimeError)'
+      timedOut={false}
+      onRetry={() => {}}
+    />,
+  )
   expect(screen.getByText('Something went wrong. Please try again.')).toBeInTheDocument()
+  expect(screen.getByText('Scan failed (RuntimeError)')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
 })
 

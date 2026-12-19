@@ -6,7 +6,7 @@ Site URL: https://example.com | Scan date: 2026-11-20T19:29:57.561152+00:00 | Nu
 ## 2. Executive summary
 The automated scan evaluated 1 page against accessibility requirements, resulting in 6 passes, 0 failures, and 4 items requiring human review. Additionally, many checks were marked as not applicable or not checked because automated tools cannot evaluate every WCAG criterion. The most important problems involve areas where automated tools were unsure or disagreed and therefore require manual inspection by a person. There are no confirmed failures at this time, but the items needing review must be checked to ensure proper accessibility.
 
-## 3. Results at a glance
+## 3. Required results at a glance
 The following counts cover required rules (Levels A and AA) only.
 
 | Status | Count |
@@ -17,10 +17,10 @@ The following counts cover required rules (Levels A and AA) only.
 | Not Applicable | 13 |
 | Not Checked | 27 |
 
-## 4. Critical failures (Level A)
+## 4. Level A failures
 There are no critical failures (Level A) in this category.
 
-## 5. Failures (Level AA)
+## 5. Level AA failures
 There are no failures (Level AA) in this category.
 
 ## 6. Items needing human review

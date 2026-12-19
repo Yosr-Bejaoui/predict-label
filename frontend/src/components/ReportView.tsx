@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import rules from '../data/rules.json'
 import type { CheckResult, Report } from '../api/types'
 
@@ -34,6 +35,9 @@ const confidenceKey = (confidence: number) =>
   confidence >= 0.8 ? 'high' : confidence >= 0.5 ? 'medium' : 'low'
 
 const markdownComponents: Components = {
+  h1: ({ children }) => <h2 className="report-document-title">{children}</h2>,
+  h2: ({ children }) => <h3>{children}</h3>,
+  h3: ({ children }) => <h4>{children}</h4>,
   a: ({ children, href }) => (
     <a href={href || undefined} target="_blank" rel="noopener noreferrer">{children}</a>
   ),
@@ -79,7 +83,12 @@ function compareWcag(a: string, b: string) {
   return 0
 }
 
-export default function ReportView({ report }: { report: Report }) {
+type Props = {
+  report: Report
+  pdfDownloadUrl?: string
+}
+
+export default function ReportView({ report, pdfDownloadUrl }: Props) {
   const { t } = useTranslation()
   const [statusFilter, setStatusFilter] = useState('all')
   const [levelFilter, setLevelFilter] = useState('all')
@@ -112,6 +121,7 @@ export default function ReportView({ report }: { report: Report }) {
     )
 
   const optionalChecks = normalized.checks.filter((check) => check.scope === 'optional' && check.level === 'AAA')
+  const pdfUrl = report.pdf_url ?? pdfDownloadUrl
   const toggleExpanded = (checkId: string) => {
     setExpanded((current) => {
       const next = new Set(current)
@@ -122,56 +132,82 @@ export default function ReportView({ report }: { report: Report }) {
   }
 
   return (
-    <article lang={report.language} dir={dir} className="mx-auto max-w-6xl p-4 sm:p-6">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold">{t('report.heading')}</h1>
-        <p className="mt-2">{t('report.limitNote')}</p>
-        <dl className="mt-3 grid gap-2 sm:grid-cols-2">
-          <div><dt className="font-semibold">{t('report.meta.url')}</dt><dd className="break-all"><bdi dir="ltr">{normalized.url}</bdi></dd></div>
-          <div><dt className="font-semibold">{t('report.meta.scanDate')}</dt><dd>{date}</dd></div>
-          <div><dt className="font-semibold">{t('report.meta.pagesScanned')}</dt><dd>{normalized.pages_scanned}</dd></div>
-          <div><dt className="font-semibold">{t('report.meta.reportLanguage')}</dt><dd>{report.language}</dd></div>
+    <article lang={report.language} dir={dir} className="report-dashboard">
+      <header className="report-hero">
+        <div className="report-hero-top">
+          <div className="report-hero-copy">
+            <h1>{t('report.heading')}</h1>
+            <p className="report-limit-note">{t('report.limitNote')}</p>
+          </div>
+          <div className="report-export">
+            {pdfUrl ? (
+              <a className="report-download" href={pdfUrl}>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M10 2.5v9m0 0 3.5-3.5M10 11.5 6.5 8M3.5 13v3.5h13V13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                {t('report.pdf.download')}
+              </a>
+            ) : (
+              <button type="button" disabled aria-describedby="pdf-disabled" className="report-download report-download-disabled">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M10 2.5v9m0 0 3.5-3.5M10 11.5 6.5 8M3.5 13v3.5h13V13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                {t('report.pdf.download')}
+              </button>
+            )}
+            {!pdfUrl && <p id="pdf-disabled" className="report-export-note">{t('report.pdf.unavailable')}</p>}
+          </div>
+        </div>
+        <dl className="report-metadata">
+          <div className="report-meta-url"><dt>{t('report.meta.url')}</dt><dd className="break-all"><bdi dir="ltr">{normalized.url}</bdi></dd></div>
+          <div><dt>{t('report.meta.scanDate')}</dt><dd>{date}</dd></div>
+          <div><dt>{t('report.meta.pagesScanned')}</dt><dd>{normalized.pages_scanned}</dd></div>
+          <div><dt>{t('report.meta.reportLanguage')}</dt><dd><bdi dir="ltr">{report.language.toUpperCase()}</bdi></dd></div>
         </dl>
-        {report.pdf_url ? (
-          <a className="mt-4 inline-flex min-h-[44px] items-center rounded bg-blue-700 px-4 py-2 text-white" href={report.pdf_url}>{t('report.pdf.download')}</a>
-        ) : (
-          <button type="button" disabled aria-describedby="pdf-disabled" className="mt-4 min-h-[44px] rounded px-4 py-2">{t('report.pdf.download')}</button>
-        )}
-        {report.pdf_url === null && <p id="pdf-disabled" className="mt-1 text-sm">{t('report.pdf.unavailable')}</p>}
       </header>
 
-      <section aria-labelledby="summary-heading" className="mb-6">
-        <h2 id="summary-heading" className="text-xl font-semibold">{t('report.summary.heading')}</h2>
-        <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <section aria-labelledby="summary-heading" className="report-summary">
+        <div className="report-section-heading">
+          <div>
+            <h2 id="summary-heading">{t('report.summary.heading')}</h2>
+          </div>
+        </div>
+        <dl className="report-stat-grid">
           {(Object.keys(counts) as CheckResult['status'][]).map((status) => (
-            <div key={status} className="rounded border p-3">
-              <dt>{t(`report.status.${status}`)}</dt><dd className="text-2xl font-bold">{counts[status]}</dd>
+            <div key={status} className={`report-stat report-stat-${status}`}>
+              <dt><span className="report-stat-icon" aria-hidden="true">{statusIcon[status]}</span>{t(`report.status.${status}`)}</dt>
+              <dd>{counts[status]}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <section aria-labelledby="rules-heading">
-        <h2 id="rules-heading" className="text-xl font-semibold">{t('report.rules.heading')}</h2>
-        <div className="my-3 flex flex-wrap gap-3">
-          <label>{t('report.filters.status')} <select className="min-h-[44px] rounded border px-2" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+      <section aria-labelledby="rules-heading" className="report-findings">
+        <div className="report-section-heading report-findings-heading">
+          <div>
+            <h2 id="rules-heading">{t('report.rules.heading')}</h2>
+          </div>
+          <p aria-live="polite" className="report-result-count">
+            {t('report.rules.showingCount', { visible: visibleChecks.length, total: normalized.checks.length })}
+          </p>
+        </div>
+
+        <div className="report-filter-panel">
+          <label className="report-filter-field">{t('report.filters.status')} <select className="report-filter-control" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
             <option value="all">{t('report.filters.all')}</option>
             {(['fail', 'needs-review', 'pass', 'not-applicable', 'not-checked'] as CheckResult['status'][]).map((status) =>
               <option key={status} value={status}>{t(`report.status.${status}`)}</option>)}
           </select></label>
-          <label>{t('report.filters.level')} <select className="min-h-[44px] rounded border px-2" value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)}>
+          <label className="report-filter-field">{t('report.filters.level')} <select className="report-filter-control" value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)}>
             <option value="all">{t('report.filters.all')}</option><option value="A">A</option><option value="AA">AA</option><option value="AAA">AAA</option>
           </select></label>
-          <label>{t('report.filters.search')} <input type="search" dir="auto" className="min-h-[44px] rounded border px-2" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-          <label className="inline-flex min-h-[44px] items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={requiredOnly} onChange={(event) => setRequiredOnly(event.target.checked)} /> {t('report.filters.requiredOnly')}</label>
+          <label className="report-filter-field report-search-field">{t('report.filters.search')}
+            <span className="report-search-control">
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><circle cx="8.7" cy="8.7" r="5.8" stroke="currentColor" strokeWidth="1.5" /><path d="m13 13 4.2 4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+              <input type="search" dir="auto" className="report-filter-control" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </span>
+          </label>
+          <label className="report-required-toggle"><input type="checkbox" checked={requiredOnly} onChange={(event) => setRequiredOnly(event.target.checked)} /> <span>{t('report.filters.requiredOnly')}</span></label>
         </div>
 
-        <p aria-live="polite" className="mb-2 text-sm text-gray-700">
-          {t('report.rules.showingCount', { visible: visibleChecks.length, total: normalized.checks.length })}
-        </p>
-
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
+        <div className="report-table-wrap">
+          <table className="report-table">
             <caption className="sr-only">{t('report.table.caption')}</caption>
             <thead><tr><th scope="col">{t('report.table.rule')}</th><th scope="col">{t('report.table.level')}</th><th scope="col">{t('report.table.status')}</th><th scope="col">{t('report.table.confidence')}</th></tr></thead>
             <tbody>
@@ -179,38 +215,59 @@ export default function ReportView({ report }: { report: Report }) {
                 const rule = ruleById.get(check.check_id)
                 const isExpanded = expanded.has(check.check_id)
                 const confLabel = t(`report.confidence.${confidenceKey(check.confidence)}`)
+                const confidencePercent = Math.round(check.confidence * 100)
                 return [
-                  <tr key={check.check_id}>
-                    <th scope="row" className="border p-2 text-start font-normal">
+                  <tr key={check.check_id} className="report-finding-row">
+                    <th scope="row" className="report-rule-cell">
                       <button
                         type="button"
                         aria-expanded={isExpanded}
                         aria-controls={`details-${check.check_id}`}
                         onClick={() => toggleExpanded(check.check_id)}
-                        className="min-h-[44px] w-full text-start font-semibold"
+                        className="report-rule-toggle"
                       >
-                        {isExpanded ? (
-                          <span aria-hidden="true">{'\u25bc'}</span>
-                        ) : (
-                          <span aria-hidden="true" className="inline-block rtl:rotate-180">{'\u25b6'}</span>
-                        )}{' '}
-                        <bdi dir="ltr">{check.wcag_criterion}</bdi>{' '}
-                        <bdi dir="auto">{rule?.name ?? check.check_id}</bdi>
+                        <span className={`report-expand-icon ${isExpanded ? 'report-expand-open' : ''}`} aria-hidden="true">
+                          <svg viewBox="0 0 16 16" fill="none"><path d="m5.5 3.5 4.5 4.5-4.5 4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        </span>
+                        <span className="report-rule-text"><bdi dir="ltr">{check.wcag_criterion}</bdi><bdi dir="auto">{rule?.name ?? check.check_id}</bdi></span>
                       </button>
                     </th>
-                    <td className="border p-2">{check.level}</td>
-                    <td className={`border p-2 status-${check.status}`}><span aria-hidden="true">{statusIcon[check.status]}</span> {t(`report.status.${check.status}`)}</td>
-                    <td className="border p-2">{confLabel} <bdi dir="ltr">({check.confidence.toFixed(2)})</bdi></td>
+                    <td className="report-level-cell"><span className="report-level-badge">{check.level}</span></td>
+                    <td className="report-status-cell"><span className={`report-status-badge report-status-${check.status}`}><span aria-hidden="true">{statusIcon[check.status]}</span>{t(`report.status.${check.status}`)}</span></td>
+                    <td className="report-confidence-cell">
+                      <span className="report-confidence-label">{confLabel} <bdi dir="ltr">({check.confidence.toFixed(2)})</bdi></span>
+                      <span className="report-confidence-track" aria-hidden="true"><span style={{ width: `${confidencePercent}%` }} /></span>
+                    </td>
                   </tr>,
                   <tr
                     key={`${check.check_id}-details`}
                     id={`details-${check.check_id}`}
                     hidden={!isExpanded}
+                    className="report-detail-row"
                   >
-                    <td colSpan={4} className="border p-3">
-                      <p className="break-words whitespace-pre-wrap"><strong>{t('report.details.evidence')}:</strong> {check.evidence ? <span dir="auto">{check.evidence}</span> : t('report.details.noEvidence')}</p>
-                      <p><strong>{t('report.details.sources')}:</strong> {check.sources?.length ? <bdi dir="ltr">{check.sources.join(', ')}</bdi> : t('report.details.noSources')}</p>
-                      <p><strong>{t('report.details.confidence')}:</strong> {confLabel}</p>
+                    <td colSpan={4}>
+                      <div className="report-detail-content">
+                        <div className="report-evidence">
+                          <strong>{t('report.details.evidence')}</strong>
+                          {check.evidence ? (
+                            <div className="markdown-body report-evidence-markdown" dir="auto">
+                              <ReactMarkdown
+                                components={markdownComponents}
+                                remarkPlugins={[remarkGfm]}
+                                urlTransform={transformMarkdownUrl}
+                              >
+                                {check.evidence}
+                              </ReactMarkdown>
+                            </div>
+                          ) : (
+                            <span>{t('report.details.noEvidence')}</span>
+                          )}
+                        </div>
+                        <div className="report-detail-meta">
+                          <p><strong>{t('report.details.sources')}</strong><span>{check.sources?.length ? <bdi dir="ltr">{check.sources.join(', ')}</bdi> : t('report.details.noSources')}</span></p>
+                          <p><strong>{t('report.details.confidence')}</strong><span>{confLabel}</span></p>
+                        </div>
+                      </div>
                     </td>
                   </tr>,
                 ]
@@ -218,22 +275,22 @@ export default function ReportView({ report }: { report: Report }) {
             </tbody>
           </table>
         </div>
-        {visibleChecks.length === 0 && <p className="mt-3">{t('report.empty')}</p>}
+        {visibleChecks.length === 0 && <p className="report-empty">{t('report.empty')}</p>}
       </section>
 
       {optionalChecks.length > 0 && (
-        <details className="mt-6">
+        <details className="report-optional">
           <summary>{t('report.optional.summary')}</summary>
-          <p className="mt-2">{t('report.optional.aaaRules')}: <bdi dir="ltr">{optionalChecks.map((check) => check.wcag_criterion).join(', ')}</bdi></p>
+          <p>{t('report.optional.aaaRules')}: <bdi dir="ltr">{optionalChecks.map((check) => check.wcag_criterion).join(', ')}</bdi></p>
         </details>
       )}
 
       {report.report_text && (
-        <section aria-labelledby="generated-heading" className="mt-8">
-          <h2 id="generated-heading" className="text-xl font-semibold">{t('report.generatedHeading')}</h2>
-          <div className="markdown-body mt-3">
+        <section aria-label={t('report.generatedHeading')} className="report-generated">
+          <div className="markdown-body report-markdown">
             <ReactMarkdown
               components={markdownComponents}
+              remarkPlugins={[remarkGfm]}
               urlTransform={transformMarkdownUrl}
             >
               {report.report_text}

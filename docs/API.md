@@ -55,11 +55,26 @@ Retrieve the status and report for a job.
 ```
 
 When `status` is `"failed"`, `error` contains a description and `report` is `null`.
+The report's `pdf_url` may be `null`; completed jobs can still be downloaded
+through `GET /result/{job_id}/report.pdf`.
 
 **Error responses**:
 | Status | When |
 |--------|------|
 | 404 | Unknown `job_id` |
+
+---
+
+### `GET /result/{job_id}/report.pdf`
+
+Download the completed report as an A4 PDF (`application/pdf`). The response
+uses an attachment filename of `accessibility-report.pdf`.
+
+**Error responses**:
+| Status | When |
+|--------|------|
+| 404 | Unknown `job_id` |
+| 409 | The job has not produced a report yet |
 
 ---
 

@@ -4,17 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { useJob } from '../hooks/useJob'
 import ProgressView from '../components/ProgressView'
 import ReportView from '../components/ReportView'
-import { getApiErrorTranslationKey } from '../api/client'
+import { getApiErrorTranslationKey, getReportPdfUrl } from '../api/client'
 
 export default function JobPage() {
   const { jobId = '' } = useParams()
   const { t } = useTranslation()
   const navigate = useNavigate()
   const headingRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    document.title = t('pages.job.title')
-  }, [t])
 
   const { data, error, timedOut } = useJob(jobId)
   const showReport = data?.status.status === 'done' && Boolean(data.report)
@@ -44,13 +40,16 @@ export default function JobPage() {
   }
   return (
     <>
-      {!showReport && (
-        <h1 ref={headingRef} tabIndex={-1} className='mx-auto max-w-md px-6 pt-6 text-2xl font-bold'>
-          {t('pages.job.heading')}
-        </h1>
+      <ProgressView
+        status={data?.status.status}
+        error={data?.status.error}
+        timedOut={timedOut}
+        onRetry={retry}
+        headingRef={headingRef}
+      />
+      {data?.status.status === 'done' && data.report && (
+        <ReportView report={data.report} pdfDownloadUrl={getReportPdfUrl(jobId)} />
       )}
-      <ProgressView status={data?.status.status} timedOut={timedOut} onRetry={retry} />
-      {data?.status.status === 'done' && data.report && <ReportView report={data.report} />}
     </>
   )
 }

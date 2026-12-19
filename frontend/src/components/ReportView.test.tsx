@@ -74,6 +74,21 @@ it('disables PDF export and explains why when pdf_url is null', () => {
   expect(screen.getByText(/unavailable/)).toBeInTheDocument()
 })
 
+it('uses the job PDF endpoint when the report has no pre-generated PDF URL', () => {
+  render(
+    <ReportView
+      report={report([check({})], { pdf_url: null })}
+      pdfDownloadUrl="/api/result/job1/report.pdf"
+    />,
+  )
+
+  expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
+    'href',
+    '/api/result/job1/report.pdf',
+  )
+  expect(screen.queryByText(/unavailable/)).not.toBeInTheDocument()
+})
+
 it('keeps report HTML inert and scrolls code blocks horizontally', () => {
   const { container } = render(<ReportView report={report([check({})], {
     report_text: '<script>window.bad = true</script>\n\n```text\nlong-code-line-that-overflows\n```',
@@ -81,6 +96,34 @@ it('keeps report HTML inert and scrolls code blocks horizontally', () => {
   expect(container.querySelector('script')).not.toBeInTheDocument()
   expect(screen.getByText(/window.bad/)).toBeInTheDocument()
   expect(container.querySelector('pre')).not.toBeNull()
+})
+
+it('renders structured report headings and GFM tables accessibly', async () => {
+  const { container } = render(<ReportView report={report([check({})], {
+    report_text: [
+      '# Accessibility audit',
+      '',
+      'A concise introduction for the site owner.',
+      '',
+      '## 1. Overview',
+      '',
+      'This scan covered the public pages.',
+      '',
+      '## 2. Required results',
+      '',
+      '| Status | Count |',
+      '| :--- | ---: |',
+      '| Pass | 4 |',
+    ].join('\n'),
+  })} />)
+
+  expect(screen.getByRole('heading', { name: 'Accessibility audit' })).toBeInTheDocument()
+  expect(screen.getByText('A concise introduction for the site owner.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '1. Overview' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Contents' })).not.toBeInTheDocument()
+  expect(container.querySelector('.report-markdown table')).not.toBeNull()
+  expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument()
+  expect((await axe(container)).violations).toEqual([])
 })
 
 it('blocks untrusted Markdown images and unsafe link protocols', () => {
@@ -110,10 +153,13 @@ it('blocks untrusted Markdown images and unsafe link protocols', () => {
   expect(okLink).toHaveAttribute('rel', 'noopener noreferrer')
 })
 
-it('renders page URLs and evidence as plain text', async () => {
+it('renders page URLs as text and evidence Markdown safely', async () => {
   const rawHtml = '<img src=x onerror=alert(1)>'
   const user = userEvent.setup()
-  const maliciousReport = report([check({ status: 'fail', evidence: rawHtml })])
+  const maliciousReport = report([check({
+    status: 'fail',
+    evidence: `# 1.4.3Contrast (Minimum)\n\n**Preuve**axe-core: ${rawHtml}`,
+  })])
   maliciousReport.normalized.url = rawHtml
 
   const { container } = render(<ReportView report={maliciousReport} />)
@@ -121,6 +167,8 @@ it('renders page URLs and evidence as plain text', async () => {
 
   expect(container.querySelector('img')).not.toBeInTheDocument()
   expect(container.textContent).toContain(rawHtml)
+  expect(screen.getByRole('heading', { name: '1.4.3Contrast (Minimum)' })).toBeInTheDocument()
+  expect(screen.getByText('Preuve')).toHaveProperty('tagName', 'STRONG')
 })
 
 it('has no accessibility violations for fail rows, collapsed or expanded', async () => {

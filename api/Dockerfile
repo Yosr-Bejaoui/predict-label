@@ -1,12 +1,14 @@
+FROM node:22-bookworm-slim AS node
+
 FROM python:3.12-slim
 
 WORKDIR /app
 
-# Install system dependencies, curl, Node.js and npm
+# Install the Node runtime required by Lighthouse.
+COPY --from=node /usr/local/ /usr/local/
+
+# Install system dependencies.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    nodejs \
-    npm \
     libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -17,9 +19,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Install Playwright browser and its OS dependencies
 RUN python -m playwright install --with-deps chromium
 
-# Install Node dependencies (axe-core)
+# Install Axe and Lighthouse dependencies.
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major < 22 || (major === 22 && minor < 19)) process.exit(1)" \
+    && npm ci
 
 # Copy application code and data
 COPY api/ .

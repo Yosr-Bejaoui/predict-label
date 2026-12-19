@@ -6,7 +6,18 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+
+def find_project_root(module_file: Path) -> Path:
+    """Find the directory containing the packaged application data."""
+    for parent in module_file.resolve().parents:
+        if (parent / "data" / "checklist.csv").is_file():
+            return parent
+    raise FileNotFoundError(
+        f"Could not find data/checklist.csv above {module_file}"
+    )
+
+
+REPO_ROOT = find_project_root(Path(__file__))
 CHECKLIST_PATH = REPO_ROOT / "data" / "checklist.csv"
 MAPPING_PATH = REPO_ROOT / "data" / "mapping_table_1.csv"
 SCREENSHOTS_ROOT = REPO_ROOT / "output" / "screenshots"

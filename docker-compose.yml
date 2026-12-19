@@ -9,12 +9,18 @@ services:
     environment:
       - JOB_STORE=postgres
       - DATABASE_URL=postgresql://predictlabel:predictlabel@db:5432/predictlabel
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - LLM_MODEL=${LLM_MODEL:-gemini-3.8-flash}
+      - LLM_FALLBACK_MODELS=${LLM_FALLBACK_MODELS:-}
+      - WAVE_API_KEY=${WAVE_API_KEY:-}
+      - REPORT_CACHE_DIR=${REPORT_CACHE_DIR:-/app/.cache/reports}
     depends_on:
       db:
         condition: service_healthy
     command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
 
   crawler:
+    profiles: ["tools"]
     build:
       context: ./api
       dockerfile: Dockerfile.crawler

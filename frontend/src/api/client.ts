@@ -49,3 +49,6 @@ export const postAnalyze = (url: string, language: Language) =>
   })
 
 export const getResult = (jobId: string) => request<JobResult>(`/result/${jobId}`)
+
+export const getReportPdfUrl = (jobId: string) =>
+  `${BASE}/result/${encodeURIComponent(jobId)}/report.pdf`

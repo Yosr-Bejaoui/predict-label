@@ -48,7 +48,8 @@ def test_html_has_no_external_resources():
 
 
 def test_markdown_features_render():
-    out = markdown_to_html(_report("en"))
+    report = _report("en") + "\n\n```text\ncode sample\n```"
+    out = markdown_to_html(report)
     assert "<table>" in out and "<pre><code" in out and "<h2>" in out
 
 

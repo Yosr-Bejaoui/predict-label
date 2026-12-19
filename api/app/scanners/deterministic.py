@@ -16,13 +16,14 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
-from app.crawler.crawler import CrawlStatus, PageSnapshot
+from app.config import MAPPING_PATH, REPO_ROOT
+from app.crawler.crawler import CrawlStatus, PageSnapshot, block_private_requests
+from app.security import validate_public_url
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 AXE_PATH = REPO_ROOT / "node_modules" / "axe-core" / "axe.min.js"
 WAVE_API_URL = "https://wave.webaim.org/api/request"
 WAVE_REPORT_TYPE = 4
-MAPPING_PATH = REPO_ROOT / "data" / "mapping_table_1.csv"
+LIGHTHOUSE_CLI_PATH = REPO_ROOT / "node_modules" / "lighthouse" / "cli" / "index.js"
 
 
 def load_env(filename=".env"):
@@ -101,6 +102,7 @@ def inject_axe_core(url):
         browser = p.chromium.launch(headless=True)
         try:
             context = browser.new_context(bypass_csp=True)
+            context.route("**/*", block_private_requests)
             page = context.new_page()
             page.goto(url, wait_until="load", timeout=60000)
             _wait_rendered(page)
@@ -122,16 +124,30 @@ def _free_port():
         return sock.getsockname()[1]
 
 
+def _lighthouse_command() -> list[str] | None:
+    executable = shutil.which("lighthouse")
+    if executable:
+        return [executable]
+
+    node = shutil.which("node")
+    if node and LIGHTHOUSE_CLI_PATH.is_file():
+        return [node, str(LIGHTHOUSE_CLI_PATH)]
+    return None
+
+
 def run_lighthouse(url, workdir, categories="accessibility"):
     _validate_url(url)
-    lighthouse = shutil.which("lighthouse")
-    if lighthouse is None:
-        raise RuntimeError("lighthouse not found in PATH (npm install -g lighthouse)")
+    validate_public_url(url)
+    command = _lighthouse_command()
+    if command is None:
+        raise RuntimeError(
+            "Lighthouse is unavailable; install the project Node dependencies"
+        )
 
     out = Path(workdir) / "lighthouse_raw.json"
     port = _free_port()
     cmd = [
-        lighthouse,
+        *command,
         url,
         "--output=json",
         f"--output-path={out}",

@@ -257,6 +257,11 @@ def capture_page(page, url, index, screenshots_dir=None):
         if not _chain_is_public(page, response):
             return _blocked_snapshot(url, start)
         if response is not None and response.status >= 400:
+            error = (
+                "HTTP 403: the target site denied the crawler request"
+                if response.status == 403
+                else f"HTTP {response.status}"
+            )
             return PageSnapshot(
                 url=url,
                 dom="",
@@ -266,7 +271,7 @@ def capture_page(page, url, index, screenshots_dir=None):
                 status=CrawlStatus.CRAWL_FAILED,
                 final_url=page.url,
                 nav_structure=[],
-                error=f"HTTP {response.status}",
+                error=error,
             )
         wait_for_rendering(page)
         if not is_public_url(page.url):

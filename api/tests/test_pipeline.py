@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 
+from app import pipeline as pipeline_module
 from app.crawler.crawler import CrawlStatus, PageSnapshot
 from app.jobs import JobStore
 from app.pipeline import PipelineSteps, build_raw_deterministic, run_job
@@ -109,17 +110,62 @@ def test_scan_value_error():
     assert "ValueError" in result.status.error
 
 
-def test_scan_not_implemented():
+def test_default_pipeline_runs_all_stages(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_deterministic(snapshot, *, is_homepage):
+        calls.append((snapshot.url, is_homepage))
+        return {
+            "axe": {
+                "status": "ok",
+                "raw": {
+                    "violations": [
+                        {
+                            "id": "image-alt",
+                            "nodes": [{"target": ["img"]}],
+                            "help": "Images must have alternate text",
+                        },
+                    ],
+                    "incomplete": [],
+                    "passes": [],
+                    "inapplicable": [],
+                },
+            },
+            "lighthouse": {"status": "error", "raw": None},
+            "wave": {"status": "skipped", "raw": None},
+        }
+
+    monkeypatch.setattr(
+        pipeline_module,
+        "run_deterministic_scanners",
+        fake_deterministic,
+    )
+    monkeypatch.setattr(pipeline_module, "run_agent_scanners", lambda snapshots: [])
+    monkeypatch.setenv("REPORT_CACHE_DIR", str(tmp_path / "reports"))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
     store = JobStore()
     job_id = store.create()
     steps = PipelineSteps(
-        crawl=lambda url, sd: [_ok_snapshot(url)],
+        crawl=lambda url, sd: [
+            _ok_snapshot(url),
+            _ok_snapshot("https://example.com/about"),
+        ],
     )
     run_job(job_id, "https://example.com", "en", store, steps)
     result = store.get(job_id)
     assert result is not None
-    assert result.status.status == "failed"
-    assert "scan not wired yet" in result.status.error
+    assert result.status.status == "done"
+    assert result.report is not None
+    assert result.report.normalized.pages_scanned == 2
+    alt_text = next(
+        check for check in result.report.normalized.checks if check.check_id == "alt_text"
+    )
+    assert alt_text.status == "fail"
+    assert calls == [
+        ("https://example.com", True),
+        ("https://example.com/about", False),
+    ]
 
 
 def test_normalize_raises():
@@ -250,19 +296,6 @@ def test_failed_inner_pages_filtered():
     run_job(job_id, "https://example.com", "en", store, steps)
     assert len(received) == 2
     assert all(s.status == CrawlStatus.SUCCESS for s in received)
-
-
-def test_default_steps_give_scan_not_wired():
-    """With default steps (except crawl), the error is 'scan not wired yet'."""
-    store = JobStore()
-    job_id = store.create()
-    steps = PipelineSteps(
-        crawl=lambda url, sd: [_ok_snapshot(url)],
-    )
-    run_job(job_id, "https://example.com", "en", store, steps)
-    result = store.get(job_id)
-    assert result is not None
-    assert result.status.error == "scan not wired yet"
 
 
 def test_run_job_unknown_id_does_not_raise():

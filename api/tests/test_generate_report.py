@@ -15,11 +15,11 @@ FAKE_REPORT = """# Accessibility Audit Report
 Automated scan only.
 ## 2. Executive summary
 The scan found failures and items for human review.
-## 3. Results at a glance
+## 3. Required results at a glance
 Counts are from the scan.
-## 4. Critical failures (Level A)
+## 4. Level A failures
 - 1.1.1
-## 5. Failures (Level AA)
+## 5. Level AA failures
 - 1.4.3
 ## 6. Items needing human review
 - 2.1.2 - a human must review this item.
@@ -160,7 +160,7 @@ def test_second_invalid_report_returns_fallback(monkeypatch):
     result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
 
     assert len(recorded_calls) == 2
-    assert "Deterministic fallback" in result
+    assert "This report summarizes findings from automated checks." in result
 
 
 def test_fallback_when_second_attempt_is_invalid(monkeypatch):
@@ -170,7 +170,7 @@ def test_fallback_when_second_attempt_is_invalid(monkeypatch):
     monkeypatch.setattr(llm, "complete_text", fake_complete_text)
 
     result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
-    assert "Deterministic fallback" in result
+    assert "This report summarizes findings from automated checks." in result
 
 
 def test_fallback_when_llm_fails(monkeypatch):
@@ -181,7 +181,7 @@ def test_fallback_when_llm_fails(monkeypatch):
 
     result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "fr")
 
-    assert "Rapport déterministe" in result
+    assert "Ce rapport synthétise les résultats des contrôles automatisés." in result
 
 
 @pytest.mark.parametrize(
@@ -219,7 +219,26 @@ def test_all_not_checked_normalized_report(monkeypatch):
     monkeypatch.setattr(llm, "complete_text", lambda *args, **kwargs: "")
     monkeypatch.setattr(llm, "_call_with_retry", lambda *args, **kwargs: "")
     result = generate_report(normalized, SAMPLE_RULE_NAMES, "en")
-    assert "not-checked" in result or "not checked" in result
+    assert "not checked" in result.lower()
+    assert "not a pass" in result.lower()
+
+
+def test_deterministic_fallback_explains_evidence_and_recommended_fix(monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise llm.LLMError("LLM unavailable")
+
+    monkeypatch.setattr(llm, "complete_text", unavailable)
+    result = generate_report(sample_report(), SAMPLE_RULE_NAMES, "en")
+
+    assert "Why this matters" in result
+    assert "What the scan found" in result
+    assert "Recommended correction" in result
+    assert "The automated tools reported a problem" in result
+    assert "3 <img>" not in result
+    assert "Add concise purpose-based alt text" in result
+    assert "Evidence confidence" in result
+    assert "Expand this criterion in the detailed results above" in result
+    assert "- WCAG 1.3.2" not in result
 
 
 def test_normalized_report_from_failed_crawl_has_zero_pages_and_valid_fallback(monkeypatch):
@@ -229,4 +248,4 @@ def test_normalized_report_from_failed_crawl_has_zero_pages_and_valid_fallback(m
     monkeypatch.setattr(llm, "complete_text", lambda *args, **kwargs: "")
     monkeypatch.setattr(llm, "_call_with_retry", lambda *args, **kwargs: "")
     result = generate_report(normalized, SAMPLE_RULE_NAMES, "en")
-    assert "pages scanned: 0" in result
+    assert "**Pages scanned:** 0" in result

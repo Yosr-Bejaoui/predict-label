@@ -61,6 +61,18 @@ def test_post_analyze_returns_202(monkeypatch):
     assert "job_id" in resp.json()
 
 
+def test_post_analyze_stores_submitted_url(monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_public)
+    store = JobStore()
+    client = TestClient(create_app(steps=_full_steps(), store=store))
+    url = "https://example.com/"
+
+    resp = client.post("/analyze", json={"url": url})
+
+    assert resp.status_code == 202
+    assert store._jobs[resp.json()["job_id"]]["url"] == url
+
+
 def test_get_result_done(monkeypatch):
     monkeypatch.setattr(socket, "getaddrinfo", _fake_public)
     client = TestClient(create_app(steps=_full_steps()))
@@ -71,6 +83,46 @@ def test_get_result_done(monkeypatch):
     body = result.json()
     assert body["status"]["status"] == "done"
     assert body["report"] is not None
+
+
+def test_download_report_pdf(monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_public)
+    monkeypatch.setattr(
+        "app.report.pdf.render_report_pdf",
+        lambda text, language: b"%PDF-1.4\nreport",
+    )
+    client = TestClient(create_app(steps=_full_steps()))
+    job_id = client.post(
+        "/analyze",
+        json={"url": "https://example.com"},
+    ).json()["job_id"]
+
+    response = client.get(f"/result/{job_id}/report.pdf")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="accessibility-report.pdf"'
+    )
+    assert response.content.startswith(b"%PDF")
+
+
+def test_download_report_pdf_requires_completed_report():
+    store = JobStore()
+    job_id = store.create()
+    client = TestClient(create_app(store=store))
+
+    response = client.get(f"/result/{job_id}/report.pdf")
+
+    assert response.status_code == 409
+
+
+def test_download_unknown_report_pdf_returns_404():
+    client = TestClient(create_app())
+
+    response = client.get("/result/nonexistent/report.pdf")
+
+    assert response.status_code == 404
 
 
 def test_get_result_failed(monkeypatch):

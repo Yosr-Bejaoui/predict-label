@@ -39,3 +39,25 @@ predict-label/
 - `data/`: Accessibility checklists, reference datasets, and WCAG/RGAA mapping tables (Phase 1).
 - `docs/`: Architecture specifications, data schemas (SCHEMA.md), and project documentation.
 
+## Run the application
+
+1. Copy `.env.example` to `.env`. Gemini and WAVE keys are optional; without
+   Gemini the API returns a deterministic report.
+2. From the repository root, start the API and database:
+
+   ```sh
+   docker compose up --build
+   ```
+
+3. In another terminal, start the frontend:
+
+   ```sh
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+Open `http://localhost:5173`. The API is available at `http://localhost:8000`;
+`GET /health` checks API availability. The optional crawler CLI can be run with
+`docker compose --profile tools run --rm crawler python -m app.crawler https://example.com`.
+

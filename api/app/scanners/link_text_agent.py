@@ -22,12 +22,12 @@ import logging
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from pathlib import Path
 from typing import Callable, Iterable, Literal
 
 from bs4 import BeautifulSoup
 from pydantic import BaseModel
 
+from app.config import CHECKLIST_PATH
 from app.llm import LLMError, complete_json
 from app.schemas import Finding
 
@@ -35,8 +35,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE = "llm_text_check"
 
-# api/app/scanners/link_text_agent.py -> project root is 3 folders above the file
-CHECKLIST = Path(__file__).resolve().parents[3] / "data" / "checklist.csv"
+CHECKLIST = CHECKLIST_PATH
 
 LINK_CRITERION = "2.4.4"  # Link Purpose (In Context)
 ALT_CRITERION = "1.1.1"   # Non-text Content

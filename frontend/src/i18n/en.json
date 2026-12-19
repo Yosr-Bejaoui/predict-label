@@ -6,7 +6,8 @@
   "nav": {
     "skipToMain": "Skip to main content",
     "languageSelectorLabel": "Interface language",
-    "footerNote": "Predict-Label — Web Accessibility Checker"
+    "footerNote": "Predict-Label — Web Accessibility Checker",
+    "footerStatus": "A clearer path to accessibility"
   },
   "pages": {
     "submit": {
@@ -27,12 +28,25 @@
     "other": "Something went wrong. Please try again."
   },
   "form": {
+    "eyebrow": "ACCESSIBILITY INTELLIGENCE",
+    "headingAccent": "with clarity.",
+    "intro": "Understand how accessible your website is, and discover practical ways to make it work better for everyone.",
+    "benefitsLabel": "What this scan provides",
+    "benefitOne": "Guided by WCAG accessibility criteria",
+    "benefitTwo": "Clear findings with supporting evidence",
+    "benefitThree": "Actionable insights for your next steps",
+    "disclaimer": "Automated checks provide a useful starting point, but do not replace expert review or certify compliance.",
+    "cardTitle": "Start an accessibility scan",
+    "cardDescription": "Enter a public website to begin.",
     "urlLabel": "Website address",
+    "urlHint": "Include the full address, such as https://example.com.",
     "urlInvalid": "Enter a full address that starts with http:// or https://",
     "errorSummaryHeading": "Please fix the following errors",
     "languageLabel": "Report language",
+    "languageHint": "Choose the language for your generated report.",
     "submit": "Analyze",
-    "sending": "Sending…"
+    "sending": "Sending…",
+    "privacyNote": "No account needed. Your scan starts right away."
   },
   "status": {
     "queued": "Waiting in line",
@@ -45,7 +59,26 @@
   "progress": {
     "stepsLabel": "Scan progress",
     "tryAgain": "Try again",
-    "done": "Report ready"
+    "done": "Report ready",
+    "liveEyebrow": "ANALYSIS IN PROGRESS",
+    "failedEyebrow": "ANALYSIS INTERRUPTED",
+    "stageCount": "STAGE {{current}} OF {{total}}",
+    "failedDescription": "The scan could not be completed. You can start a new analysis whenever you're ready.",
+    "stageHeading": {
+      "queued": "Your scan is in the queue",
+      "crawling": "Exploring your website",
+      "scanning": "Reviewing accessibility",
+      "generating_report": "Preparing your findings",
+      "done": "Your report is ready",
+      "failed": "We couldn’t finish this scan"
+    },
+    "stageCopy": {
+      "queued": "Your request is in the queue. We’ll begin as soon as a scan slot is available.",
+      "crawling": "We’re visiting the public pages on your site to gather content for the checks.",
+      "scanning": "We’re checking your pages against accessibility rules and collecting evidence.",
+      "generating_report": "We’re organizing the findings into a clear report with practical next steps.",
+      "done": "Your accessibility report is ready below."
+    }
   },
   "report": {
     "heading": "Accessibility report",
